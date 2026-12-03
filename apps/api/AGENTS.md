@@ -27,6 +27,18 @@ A route handler can return a web `Response`, a `ReadableStream` or an async gene
 
 Nest's packages are ESM only, and this project is ESM too: relative imports end in `.js`, `__dirname` doesn't exist (use `import.meta.dirname`), and tests run on Vitest, so mocks are `vi.fn()`, not `jest.fn()`.
 
-In this project, `src/main.ts` creates the app and listens on `PORT` (3001 by default), `src/app.module.ts` is the root module that imports the others, and `AppController` and `AppService` are samples. Unit tests sit beside the code as `*.spec.ts` and the e2e test is in `test/`; Vitest runs them (`npm test`, `npm run test:e2e`; lint with `npm run lint` (ESLint + Prettier)).
+In this project, `src/main.ts` creates the app and listens on `PORT` (3001 by default), `src/app.module.ts` is the root module that imports the others, and `AppController` and `AppService` are samples. Unit tests sit beside the code as `*.spec.ts` and e2e tests are in `test/`; Vitest runs them (`npm test`, `npm run test:e2e`; lint with `npm run lint` (ESLint + Prettier)).
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
+
+## Project structure
+
+- `src/config/env.ts` — Zod schema for env variables, passed to `ConfigModule.forRoot({ validate })`. Inject `ConfigService<Env, true>` and read with `{ infer: true }`.
+- `src/prisma/` — global `PrismaModule`; `PrismaService` extends the generated `PrismaClient` with the `@prisma/adapter-pg` adapter.
+- `src/users/` — `UsersService` (find by login, create; throws `LoginTakenError` on a duplicate login).
+- `src/auth/` — `POST /auth/register` and `POST /auth/login`, returning `{ accessToken }` (HS256 JWT via `@nestjs/jwt`). Passwords are hashed with scrypt from `node:crypto` (`PasswordHasher`).
+- `src/generated/prisma/` — Prisma Client, generated; do not edit, import from `../generated/prisma/client.js`.
+
+Database: Prisma 7 (`prisma/schema.prisma`, `prisma.config.ts`, migrations in `prisma/migrations`). After a schema change run `npm run prisma:migrate` (creates a migration and regenerates the client).
+
+Validation: `StandardSchemaValidationPipe` is bound globally as `APP_PIPE` in `AppModule`, so it also applies in e2e tests; routes declare Zod schemas with `@Body({ schema })`.

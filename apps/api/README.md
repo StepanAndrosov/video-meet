@@ -2,11 +2,40 @@
 
 NestJS backend. Listens on `PORT` (default `3001`); CORS allows `WEB_ORIGIN` (default `http://localhost:3000`).
 
+## Environment
+
+Copy `.env.example` to `.env`. The app (`@nestjs/config`, validated in `src/config/env.ts`) and the Prisma CLI (`prisma.config.ts`) read it.
+
+| Variable         | Required | Default                 | Purpose                                         |
+| ---------------- | -------- | ----------------------- | ----------------------------------------------- |
+| `PORT`           | no       | `3001`                  | HTTP port                                       |
+| `WEB_ORIGIN`     | no       | `http://localhost:3000` | Allowed CORS origin                             |
+| `DATABASE_URL`   | yes      |                         | Postgres connection string                      |
+| `JWT_SECRET`     | yes      |                         | HS256 secret for access tokens, 16+ characters  |
+| `JWT_EXPIRES_IN` | no       | `1h`                    | Token lifetime: seconds or `15m`, `1h`, `7d`... |
+
+## Auth API
+
+| Route                 | Body                  | Success               | Errors                                            |
+| --------------------- | --------------------- | --------------------- | ------------------------------------------------- |
+| `POST /auth/register` | `{ login, password }` | `201 { accessToken }` | `400` invalid body, `409` login taken             |
+| `POST /auth/login`    | `{ login, password }` | `200 { accessToken }` | `400` invalid body, `401` wrong login or password |
+
+Register: `login` 3–64 characters (trimmed), `password` 8–128. The token's payload is `{ sub: <user id>, login }`.
+
+## Database
+
+Prisma 7 with the `pg` driver adapter. Schema: `prisma/schema.prisma`; migrations: `prisma/migrations`. The client is generated into `src/generated/prisma` (git-ignored) on `npm install`.
+
 ```bash
 npm run dev        # watch mode
 npm run build      # compile to dist/
 npm run start:prod # run compiled build
 npm run lint       # ESLint + Prettier
 npm test           # Vitest unit tests
-npm run test:e2e   # Vitest e2e tests
+npm run test:e2e   # Vitest e2e tests (need Postgres and a migrated database)
+npm run prisma:generate # regenerate the client after a schema change
+npm run prisma:migrate  # prisma migrate dev: create and apply migrations
+npm run prisma:deploy   # prisma migrate deploy: apply migrations (prod/CI)
+npm run prisma:studio   # browse the database
 ```

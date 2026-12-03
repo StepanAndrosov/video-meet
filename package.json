@@ -21,7 +21,8 @@
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
-    "db:logs": "docker compose logs -f postgres"
+    "db:logs": "docker compose logs -f postgres",
+    "db:migrate": "npm run prisma:migrate -w @video-meet/api"
   },
   "devDependencies": {
     "concurrently": "^9.2.0",
