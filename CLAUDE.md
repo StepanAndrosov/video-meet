@@ -1,0 +1,30 @@
+# video-meet
+
+npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). See `README.md` for scripts and ports; each app has its own `CLAUDE.md` / `AGENTS.md`.
+
+## Keep documentation in sync with the architecture
+
+When a change alters the project's architecture, update the documentation in the same change — not as a follow-up. Architecture changes include:
+
+- adding, removing or renaming an app, package or workspace;
+- new or removed modules, layers or top-level folders (e.g. a new NestJS module, a new `src/` area in web);
+- a new framework, library or service the code depends on (database, queue, auth, UI kit, real-time/WebRTC stack);
+- changes to how apps talk to each other: API routes, WebSocket events, ports, CORS, env variables;
+- changes to commands, scripts, build, test or lint setup;
+- changes to conventions described in the docs (module system, validation approach, test runner, import aliases).
+
+Where to update:
+
+| What changed                                      | Update                                         |
+| ------------------------------------------------- | ---------------------------------------------- |
+| Monorepo layout, apps, root scripts, ports        | `README.md`, this file                         |
+| Web structure, config, conventions, commands      | `apps/web/CLAUDE.md`, `apps/web/README.md`     |
+| API structure, modules, config, commands          | `apps/api/AGENTS.md`, `apps/api/README.md`     |
+| New env variable                                  | README of the app that reads it                |
+
+Rules:
+
+- Before finishing a task, check whether any of the above changed; if so, edit the affected docs and mention it in the summary.
+- Fix statements the change made false (stale paths, removed commands, "not a dependency yet" notes) rather than only appending.
+- Keep docs short and factual: describe what exists, not plans.
+- Do not edit the generated block between `<!-- BEGIN:nextjs-agent-rules -->` and `<!-- END:nextjs-agent-rules -->` in `apps/web/AGENTS.md`.
