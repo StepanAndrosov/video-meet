@@ -5,6 +5,7 @@ import type { Env } from '../config/env.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { PasswordHasher } from './password-hasher.js';
 
 @Module({
@@ -28,6 +29,8 @@ import { PasswordHasher } from './password-hasher.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordHasher],
+  providers: [AuthService, PasswordHasher, JwtAuthGuard],
+  // Modules that use JwtAuthGuard import AuthModule
+  exports: [JwtModule, JwtAuthGuard],
 })
 export class AuthModule {}

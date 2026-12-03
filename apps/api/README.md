@@ -23,6 +23,18 @@ Copy `.env.example` to `.env`. The app (`@nestjs/config`, validated in `src/conf
 
 Register: `login` 3–64 characters (trimmed), `password` 8–128. The token's payload is `{ sub: <user id>, login }`.
 
+## Meetings API
+
+Every route needs `Authorization: Bearer <accessToken>`, otherwise `401`.
+
+| Route               | Body                            | Success         | Errors                                                  |
+| ------------------- | ------------------------------- | --------------- | ------------------------------------------------------- |
+| `POST /meetings`    | `{ title, date, participants }` | `201` meeting   | `400` invalid body or a participant that does not exist |
+| `GET /meetings`     |                                 | `200` meeting[] |                                                         |
+| `GET /meetings/:id` |                                 | `200` meeting   | `400` id is not a UUID, `404` not found or not visible  |
+
+`title` 1–200 characters (trimmed); `date` ISO 8601 with a time zone; `participants` up to 100 user ids. A meeting is `{ id, title, date, ownerId, participants }`, with `date` in UTC; `participants` lists the invited users without the owner. A user sees the meetings they own or are invited to, earliest first.
+
 ## Database
 
 Prisma 7 with the `pg` driver adapter. Schema: `prisma/schema.prisma`; migrations: `prisma/migrations`. The client is generated into `src/generated/prisma` (git-ignored) on `npm install`.

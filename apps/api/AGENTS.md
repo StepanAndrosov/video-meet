@@ -36,9 +36,10 @@ When a task says how to test, follow it. When it says nothing, cover the behavio
 - `src/config/env.ts` — Zod schema for env variables, passed to `ConfigModule.forRoot({ validate })`. Inject `ConfigService<Env, true>` and read with `{ infer: true }`.
 - `src/prisma/` — global `PrismaModule`; `PrismaService` extends the generated `PrismaClient` with the `@prisma/adapter-pg` adapter.
 - `src/users/` — `UsersService` (find by login, create; throws `LoginTakenError` on a duplicate login).
-- `src/auth/` — `POST /auth/register` and `POST /auth/login`, returning `{ accessToken }` (HS256 JWT via `@nestjs/jwt`). Passwords are hashed with scrypt from `node:crypto` (`PasswordHasher`).
+- `src/auth/` — `POST /auth/register` and `POST /auth/login`, returning `{ accessToken }` (HS256 JWT via `@nestjs/jwt`). Passwords are hashed with scrypt from `node:crypto` (`PasswordHasher`). `JwtAuthGuard` checks `Authorization: Bearer <token>` and sets `request.user` to the token payload; `@CurrentUser()` reads it. Other modules import `AuthModule` to use the guard.
+- `src/meetings/` — `POST /meetings`, `GET /meetings`, `GET /meetings/:id`, all behind `JwtAuthGuard`. A meeting is visible to its owner and its participants (`MeetingParticipant` join table); anyone else gets 404.
 - `src/generated/prisma/` — Prisma Client, generated; do not edit, import from `../generated/prisma/client.js`.
 
 Database: Prisma 7 (`prisma/schema.prisma`, `prisma.config.ts`, migrations in `prisma/migrations`). After a schema change run `npm run prisma:migrate` (creates a migration and regenerates the client).
 
-Validation: `StandardSchemaValidationPipe` is bound globally as `APP_PIPE` in `AppModule`, so it also applies in e2e tests; routes declare Zod schemas with `@Body({ schema })`.
+Validation: `StandardSchemaValidationPipe` is bound globally as `APP_PIPE` in `AppModule`, so it also applies in e2e tests; routes declare Zod schemas with `@Body({ schema })` and `@Param('id', { schema })`.

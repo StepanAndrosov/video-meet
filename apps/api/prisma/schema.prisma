@@ -17,5 +17,34 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
+  ownedMeetings Meeting[]
+  meetings      MeetingParticipant[]
+
   @@map("users")
+}
+
+model Meeting {
+  id           String               @id @default(uuid(7)) @db.Uuid
+  title        String
+  date         DateTime
+  ownerId      String               @map("owner_id") @db.Uuid
+  owner        User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  participants MeetingParticipant[]
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+
+  @@index([ownerId, date])
+  @@map("meetings")
+}
+
+/// Users invited to a meeting. The owner is not listed here.
+model MeetingParticipant {
+  meetingId String  @map("meeting_id") @db.Uuid
+  meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  userId    String  @map("user_id") @db.Uuid
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([meetingId, userId])
+  @@index([userId])
+  @@map("meeting_participants")
 }
