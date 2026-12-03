@@ -35,10 +35,22 @@ When a task says how to test, follow it. When it says nothing, cover the behavio
 
 - `src/config/env.ts` — Zod schema for env variables, passed to `ConfigModule.forRoot({ validate })`. Inject `ConfigService<Env, true>` and read with `{ infer: true }`.
 - `src/prisma/` — global `PrismaModule`; `PrismaService` extends the generated `PrismaClient` with the `@prisma/adapter-pg` adapter.
-- `src/users/` — `UsersService` (find by login, create; throws `LoginTakenError` on a duplicate login).
-- `src/auth/` — `POST /auth/register` and `POST /auth/login`, returning `{ accessToken }` (HS256 JWT via `@nestjs/jwt`). Passwords are hashed with scrypt from `node:crypto` (`PasswordHasher`). `JwtAuthGuard` checks `Authorization: Bearer <token>` and sets `request.user` to the token payload; `@CurrentUser()` reads it. Other modules import `AuthModule` to use the guard.
-- `src/meetings/` — `POST /meetings`, `GET /meetings`, `GET /meetings/:id`, all behind `JwtAuthGuard`. A meeting is visible to its owner and its participants (`MeetingParticipant` join table); anyone else gets 404.
+- `src/users/` — no HTTP routes and no exports: `CreateUserCommand` (throws `LoginTakenError` from `users.errors.ts` on a duplicate login), `GetUserByLoginQuery`, `UsersExistQuery`.
+- `src/auth/` — `POST /auth/register` and `POST /auth/login` (`RegisterCommand`, `LoginCommand`), returning `{ accessToken }` (HS256 JWT via `@nestjs/jwt`, signed by `AccessTokenIssuer`). Passwords are hashed with scrypt from `node:crypto` (`PasswordHasher`). `JwtAuthGuard` checks `Authorization: Bearer <token>` and sets `request.user` to the token payload; `@CurrentUser()` reads it. Other modules import `AuthModule` to use the guard.
+- `src/meetings/` — `POST /meetings` (`CreateMeetingCommand`), `GET /meetings` (`GetMeetingsQuery`), `GET /meetings/:id` (`GetMeetingQuery`), all behind `JwtAuthGuard`. A meeting is visible to its owner and its participants (`MeetingParticipant` join table); anyone else gets 404. Prisma `include`/`where` and the response mapping shared by the handlers are in `meeting.mapper.ts`.
 - `src/generated/prisma/` — Prisma Client, generated; do not edit, import from `../generated/prisma/client.js`.
+
+## CQRS
+
+Business logic goes through `@nestjs/cqrs`, not services. `CqrsModule.forRoot()` in `AppModule` provides a global `CommandBus` and `QueryBus` and registers every `@CommandHandler` / `@QueryHandler` found in the imported modules.
+
+- **Command** — changes state or performs an action (`POST`, `PUT`, `DELETE`, login). **Query** — reads, no side effects (`GET`).
+- Layout per module: `commands/<name>.command.ts` + `commands/<name>.handler.ts`, `queries/<name>.query.ts` + `queries/<name>.handler.ts`. One handler per command/query, listed in the module's `providers`.
+- A command/query extends `Command<Result>` / `Query<Result>` with `readonly` constructor fields, so `bus.execute()` infers the result type. The handler `implements ICommandHandler<XCommand>` / `IQueryHandler<XQuery>`.
+- Controllers inject only `CommandBus` / `QueryBus`, validate the input with Zod and build the command from the DTO fields and `@CurrentUser()`.
+- Handlers use `PrismaService` for their own module's tables. To reach another module, they execute that module's command/query on the bus and import only its message class (e.g. `CreateMeetingHandler` → `UsersExistQuery`); modules do not export handlers or services for that.
+- Handlers throw Nest HTTP exceptions; a domain error from another module (`LoginTakenError`) is mapped to HTTP by the calling handler. Errors propagate through `execute()` unchanged.
+- Unit-test a handler by constructing it with `vi.fn()` mocks of Prisma and the buses (see `*.handler.spec.ts`); HTTP behaviour is covered by the e2e tests.
 
 Database: Prisma 7 (`prisma/schema.prisma`, `prisma.config.ts`, migrations in `prisma/migrations`). After a schema change run `npm run prisma:migrate` (creates a migration and regenerates the client).
 

@@ -35,6 +35,16 @@ Every route needs `Authorization: Bearer <accessToken>`, otherwise `401`.
 
 `title` 1–200 characters (trimmed); `date` ISO 8601 with a time zone; `participants` up to 100 user ids. A meeting is `{ id, title, date, ownerId, participants }`, with `date` in UTC; `participants` lists the invited users without the owner. A user sees the meetings they own or are invited to, earliest first.
 
+## Architecture
+
+Modules (`auth`, `users`, `meetings`) follow CQRS with `@nestjs/cqrs`: controllers send commands (writes, actions) and queries (reads) to `CommandBus` / `QueryBus`, and one handler per command or query does the work. Modules talk to each other only through these buses. Conventions: `AGENTS.md`, section CQRS.
+
+| Module     | Commands            | Queries                        |
+| ---------- | ------------------- | ------------------------------ |
+| `auth`     | `Register`, `Login` |                                |
+| `users`    | `CreateUser`        | `GetUserByLogin`, `UsersExist` |
+| `meetings` | `CreateMeeting`     | `GetMeetings`, `GetMeeting`    |
+
 ## Database
 
 Prisma 7 with the `pg` driver adapter. Schema: `prisma/schema.prisma`; migrations: `prisma/migrations`. The client is generated into `src/generated/prisma` (git-ignored) on `npm install`.

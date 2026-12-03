@@ -1,4 +1,5 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import {
   type AuthTokenResponse,
   type LoginDto,
@@ -6,24 +7,25 @@ import {
   type RegisterDto,
   registerSchema,
 } from './auth.schemas.js';
-import { AuthService } from './auth.service.js';
+import { LoginCommand } from './commands/login.command.js';
+import { RegisterCommand } from './commands/register.command.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly commandBus: CommandBus) {}
 
   @Post('register')
   register(
-    @Body({ schema: registerSchema }) body: RegisterDto,
+    @Body({ schema: registerSchema }) { login, password }: RegisterDto,
   ): Promise<AuthTokenResponse> {
-    return this.authService.register(body);
+    return this.commandBus.execute(new RegisterCommand(login, password));
   }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(
-    @Body({ schema: loginSchema }) body: LoginDto,
+    @Body({ schema: loginSchema }) { login, password }: LoginDto,
   ): Promise<AuthTokenResponse> {
-    return this.authService.login(body);
+    return this.commandBus.execute(new LoginCommand(login, password));
   }
 }

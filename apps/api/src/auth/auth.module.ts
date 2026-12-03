@@ -2,15 +2,15 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, type JwtSignOptions } from '@nestjs/jwt';
 import type { Env } from '../config/env.js';
-import { UsersModule } from '../users/users.module.js';
+import { AccessTokenIssuer } from './access-token-issuer.js';
 import { AuthController } from './auth.controller.js';
-import { AuthService } from './auth.service.js';
+import { LoginHandler } from './commands/login.handler.js';
+import { RegisterHandler } from './commands/register.handler.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { PasswordHasher } from './password-hasher.js';
 
 @Module({
   imports: [
-    UsersModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
@@ -29,7 +29,13 @@ import { PasswordHasher } from './password-hasher.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordHasher, JwtAuthGuard],
+  providers: [
+    RegisterHandler,
+    LoginHandler,
+    AccessTokenIssuer,
+    PasswordHasher,
+    JwtAuthGuard,
+  ],
   // Modules that use JwtAuthGuard import AuthModule
   exports: [JwtModule, JwtAuthGuard],
 })
