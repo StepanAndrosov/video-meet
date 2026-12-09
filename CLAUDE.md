@@ -4,6 +4,12 @@ npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). See `READ
 
 Any task that touches `apps/web` starts by loading the `fsd` skill (`.claude/skills/fsd/SKILL.md`): the frontend follows Feature-Sliced Design.
 
+Any change to the UI in `apps/web` (pages, components, forms, styles) is tested and reviewed before it is finished:
+
+- load the `ui-ux-pro-max` skill (`.claude/skills/ui-ux-pro-max/SKILL.md`) and check the change against its rules (accessibility, touch targets, forms and feedback, layout, typography);
+- run the app (`npm run dev`) and check the changed screens visually with the Playwright MCP tools (`mcp__playwright__*`): open the page, take screenshots and look at them, at desktop and mobile width (375px), and go through the interactions (submit, validation errors, loading and error states) in the browser;
+- fix the problems found, or list them in the summary.
+
 ## Keep documentation in sync with the architecture
 
 When a change alters the project's architecture, update the documentation in the same change — not as a follow-up. Architecture changes include:
