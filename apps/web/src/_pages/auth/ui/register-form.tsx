@@ -12,6 +12,7 @@ import {
   Spinner,
   TextField,
 } from '@heroui/react';
+import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type SyntheticEvent, useState } from 'react';
 import { ApiError, register, saveAccessToken } from '@/shared/api';
@@ -45,7 +46,7 @@ export function RegisterForm() {
     try {
       const { accessToken } = await register({ login, password });
       saveAccessToken(accessToken);
-      router.push('/');
+      router.replace('/');
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setFieldErrors({ login: 'This login is already taken' });
@@ -75,7 +76,7 @@ export function RegisterForm() {
           onSubmit={handleSubmit}
         >
           {formError ? (
-            <Alert status="danger">
+            <Alert role="alert" status="danger">
               <Alert.Indicator />
               <Alert.Content>
                 <Alert.Title>{formError}</Alert.Title>
@@ -134,7 +135,7 @@ export function RegisterForm() {
             <FieldError />
           </TextField>
 
-          <Button fullWidth isPending={isPending} type="submit">
+          <Button fullWidth isPending={isPending} size="lg" type="submit">
             {({ isPending }) => (
               <>
                 {isPending ? <Spinner color="current" size="sm" /> : null}
@@ -144,6 +145,14 @@ export function RegisterForm() {
           </Button>
         </Form>
       </Card.Content>
+      <Card.Footer className="justify-center text-sm text-muted">
+        <p>
+          Already have an account?{' '}
+          <NextLink className="link underline underline-offset-2" href="/login">
+            Sign in
+          </NextLink>
+        </p>
+      </Card.Footer>
     </Card>
   );
 }

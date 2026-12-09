@@ -24,10 +24,10 @@ There is no test runner in this app yet. Formatting is Prettier from the repo ro
 
 **After any UI change, review it with the `ui-ux-pro-max` skill** and check the changed screens visually with Playwright MCP (`npm run dev`, screenshots at desktop and 375px width, error and loading states); see the root `CLAUDE.md`.
 
-- `app/` (root of `apps/web`) — Next.js routing only: `layout.tsx`, `page.tsx`, `register/page.tsx` re-export from FSD layers; `favicon.ico`.
+- `app/` (root of `apps/web`) — Next.js routing only: `layout.tsx`, `page.tsx`, `login/page.tsx`, `register/page.tsx` re-export from FSD layers; `favicon.ico`.
 - `src/_app/` — layer app: `layout/` (root layout, Geist fonts, `metadata`), `styles/` (`globals.css`).
-- `src/_pages/` — layer pages: `home/` (placeholder), `auth/` (`ui/register-page.tsx` server page + `ui/register-form.tsx` client form, `model/credentials-rules.ts` validation mirroring the API).
-- `src/shared/` — `api/` (`client.ts` fetch wrapper throwing `ApiError` with `status`, `endpoints/auth.ts`, `access-token.ts` in `localStorage`), `config/` (`API_URL` from `NEXT_PUBLIC_API_URL`, default `http://localhost:3001`).
+- `src/_pages/` — layer pages: `home/` (`ui/home-page.tsx` server page + `ui/home-dashboard.tsx` client dashboard: greeting, meetings count, sign out, redirect to `/login` without a valid token; `model/use-session.ts` reads the stored token, `model/use-meetings-count.ts`), `auth/` (`ui/login-page.tsx` + `ui/login-form.tsx`, `ui/register-page.tsx` + `ui/register-form.tsx`, `model/credentials-rules.ts` validation mirroring the API).
+- `src/shared/` — `api/` (`client.ts`: `request` fetch wrapper throwing `ApiError` with `status`, `authRequest` adding `Authorization: Bearer`; `endpoints/auth.ts` login/register, `endpoints/meetings.ts`; `access-token.ts`: token in `localStorage`, change subscription, payload decoding), `config/` (`API_URL` from `NEXT_PUBLIC_API_URL`, default `http://localhost:3001`).
 - No `widgets`, `features` or `entities` yet: code moves there only when a second page reuses it.
 - `_app` / `_pages` are underscored so Next does not read `src/app` / `src/pages` as router folders.
 - `public/` — static assets. Import alias `@/*` → `src/*`; each slice is imported through its `index.ts`.

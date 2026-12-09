@@ -15,3 +15,10 @@ export function register(credentials: Credentials): Promise<AuthTokenResponse> {
     body: JSON.stringify(credentials),
   });
 }
+
+export function login(credentials: Credentials): Promise<AuthTokenResponse> {
+  return request('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(credentials),
+  });
+}

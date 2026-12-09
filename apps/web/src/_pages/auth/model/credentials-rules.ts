@@ -22,3 +22,9 @@ export function validatePasswordConfirmation(
 ): string | null {
   return value !== password ? 'Passwords do not match' : null;
 }
+
+// loginSchema in the same file only requires non-empty values: a wrong value fails with 401.
+export function validateRequired(label: string) {
+  return (value: string): string | null =>
+    value.trim().length === 0 ? `Enter your ${label}` : null;
+}

@@ -22,5 +22,8 @@ Feature-Sliced Design: Next.js routes in `app/` re-export pages from `src/` laye
 
 ## Pages
 
-- `/` — home placeholder.
-- `/register` — sign-up form: `POST /auth/register`, stores the access token in `localStorage` (`accessToken`) and redirects to `/`.
+- `/` — home, signed-in users only (otherwise redirects to `/login`): greeting with the user's login, meetings count (`GET /meetings`), "Create meeting" button (no action yet), sign out. A `401` from the API clears the token and redirects to `/login`.
+- `/login` — sign-in form: `POST /auth/login`, stores the access token in `localStorage` (`accessToken`) and redirects to `/`; a `401` shows "Wrong login or password".
+- `/register` — sign-up form: `POST /auth/register`, stores the access token and redirects to `/`.
+
+Auth is client-side: the token lives in `localStorage`, so `/` renders a skeleton on the server and checks the token in the browser.
