@@ -8,6 +8,7 @@ Any change to the UI in `apps/web` (pages, components, forms, styles) is tested 
 
 - load the `ui-ux-pro-max` skill (`.claude/skills/ui-ux-pro-max/SKILL.md`) and check the change against its rules (accessibility, touch targets, forms and feedback, layout, typography);
 - run the app (`npm run dev`) and check the changed screens visually with the Playwright MCP tools (`mcp__playwright__*`): open the page, take screenshots and look at them, at desktop and mobile width (375px), and go through the interactions (submit, validation errors, loading and error states) in the browser;
+- save every screenshot to `screenshots/` at the repo root (git-ignored): pass `mcp__playwright__browser_take_screenshot` a `filename` with the absolute path, e.g. `<repo root>/screenshots/login-error-375.png` (a relative name lands in `.playwright-mcp/`); name files `<page>-<state>-<width>.png`;
 - fix the problems found, or list them in the summary.
 
 ## Keep documentation in sync with the architecture

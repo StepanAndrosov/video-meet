@@ -26,5 +26,8 @@ npm-debug.log*
 .vercel
 *.pem
 
-# Playwright MCP artifacts (screenshots, console logs, snapshots)
+# Playwright MCP artifacts (console logs, snapshots)
 .playwright-mcp/
+
+# UI review screenshots
+/screenshots/
