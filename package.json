@@ -22,10 +22,12 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",
-    "db:migrate": "npm run prisma:migrate -w @video-meet/api"
+    "db:migrate": "npm run prisma:migrate -w @video-meet/api",
+    "prepare": "husky"
   },
   "devDependencies": {
     "concurrently": "^9.2.0",
+    "husky": "^9.1.7",
     "prettier": "^3.6.0"
   }
 }

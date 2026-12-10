@@ -1,6 +1,6 @@
 # video-meet
 
-npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). See `README.md` for scripts and ports; each app has its own `CLAUDE.md` / `AGENTS.md`.
+npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). See `README.md` for scripts and ports; each app has its own `CLAUDE.md` / `AGENTS.md`. Husky's `.husky/pre-commit` runs `npm run lint` and `npm test` on every commit: keep both passing.
 
 Any task that touches `apps/web` starts by loading the `fsd` skill (`.claude/skills/fsd/SKILL.md`): the frontend follows Feature-Sliced Design.
 

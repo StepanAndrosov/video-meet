@@ -37,6 +37,10 @@ npm run dev:api      # only api
 - `npm run db:up` / `npm run db:down` / `npm run db:logs` — start, stop, tail logs of Postgres (`db:down` keeps the data; `docker compose down -v` deletes it)
 - `npm run db:migrate` — `prisma migrate dev` in the API: apply migrations, create a new one after a schema change
 
+## Git hooks
+
+[Husky](https://typicode.github.io/husky/) installs the hooks on `npm install` (`prepare` script). `.husky/pre-commit` runs `npm run lint` and `npm test`; a failure aborts the commit. Skip it once with `git commit --no-verify`.
+
 ## Database
 
 Credentials default to `video_meet` / `video_meet`, database `video_meet`:
