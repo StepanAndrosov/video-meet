@@ -25,3 +25,6 @@ npm-debug.log*
 .DS_Store
 .vercel
 *.pem
+
+# Playwright MCP artifacts (screenshots, console logs, snapshots)
+.playwright-mcp/
