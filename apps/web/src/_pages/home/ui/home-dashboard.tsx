@@ -40,7 +40,7 @@ export function HomeDashboard() {
   return (
     <Card className="w-full max-w-md">
       <Card.Header>
-        <Card.Title className="text-xl break-words">
+        <Card.Title className="text-xl wrap-break-word">
           Welcome, {session.user.login}
         </Card.Title>
         <Card.Description>
