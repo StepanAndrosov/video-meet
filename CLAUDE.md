@@ -2,7 +2,7 @@
 
 npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). See `README.md` for scripts and ports; each app has its own `CLAUDE.md` / `AGENTS.md`. Husky's `.husky/pre-commit` runs `npm run lint` and `npm test` on every commit: keep both passing.
 
-Requirements for a new feature are written before implementation with the `prd` skill (`.claude/skills/prd/SKILL.md`); PRDs live in `docs/prd/<feature-slug>.md`.
+Requirements for a new feature are written before implementation with the `prd` skill (`.claude/skills/prd/SKILL.md`); PRDs live in `docs/prd/<feature-slug>.md`. A PRD is split into independent implementation phases with the `plan` skill (`.claude/skills/plan/SKILL.md`); plans live in `docs/plan/<feature-slug>.md`.
 
 Any task that touches `apps/web` starts by loading the `fsd` skill (`.claude/skills/fsd/SKILL.md`): the frontend follows Feature-Sliced Design.
 
