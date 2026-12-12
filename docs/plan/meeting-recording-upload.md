@@ -5,7 +5,7 @@
 | Status  | Draft                                                                      |
 | PRD     | [docs/prd/meeting-recording-upload.md](../prd/meeting-recording-upload.md) |
 | Created | 2026-12-11                                                                 |
-| Updated | 2026-12-11                                                                 |
+| Updated | 2026-12-12                                                                 |
 
 ## 1. Overview
 
@@ -15,16 +15,16 @@
 
 ## 2. Phases
 
-| #   | Phase                                      | Covers                                  | Depends on | Status |
-| --- | ------------------------------------------ | --------------------------------------- | ---------- | ------ |
-| 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | Todo   |
-| 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Todo   |
-| 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Todo   |
-| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo   |
-| 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   |
-| 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   |
-| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   |
-| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 6       | Todo   |
+| #   | Phase                                      | Covers                                  | Depends on | Status | Milestone                                                      |
+| --- | ------------------------------------------ | --------------------------------------- | ---------- | ------ | -------------------------------------------------------------- |
+| 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | Todo   | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
+| 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Todo   | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
+| 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Todo   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
+| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
+| 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
+| 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
+| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
+| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 6       | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
 
 Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7`; `{2, 6} → 8`.
 Параллельно: 1 и 3; затем 2 и 5; затем 4 и 6; затем 7 и 8.
@@ -37,6 +37,12 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Covers:** FR-6 (модель), FR-15; AC-3 (для `GET`), AC-14.
 - **Depends on:** —
 - **Branch:** `feat/recording-storage`
+- **Milestone:** [Загрузка записи встречи · 1. Хранилище, модель и чтение записи](https://github.com/StepanAndrosov/video-meet/milestone/1)
+- **Issues:**
+  - #4 MinIO в docker-compose: бакет, CORS, lifecycle
+  - #5 Модель MeetingRecording и миграция
+  - #6 StorageModule: подписанные ссылки и проверка multipart
+  - #7 GET /meetings/:id/recording в модуле recordings
 - **Scope:**
   - Infra: сервис `minio` в `docker-compose.yml` + одноразовый init-контейнер, который создаёт бакет, закрывает публичный доступ, задаёт CORS на `WEB_ORIGIN` (`PUT`, заголовок `ETag` в expose) и lifecycle-правило для незавершённых multipart-загрузок. Корневые скрипты `db:up`/`db:down` поднимают и MinIO (или отдельные `storage:*` — решить в фазе).
   - API: `StorageModule` на `@nestjs/storage` (S3-драйвер): подпись `GET` с `Content-Disposition` и проверка, что пакет умеет presigned multipart (`CreateMultipartUpload`, подпись `UploadPart`, `Complete`/`Abort`). Если не умеет — обёртка над `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` с тем же интерфейсом. Недоступность хранилища → `503`.
@@ -62,6 +68,13 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Covers:** FR-1, FR-2, FR-3, FR-4, FR-5 (сервер), FR-6, FR-7 (`uploading` → `uploaded`), FR-11 (запись); NFR производительности, безопасности, лимитов, надёжности; AC-2 (API), AC-3, AC-4 (API), AC-5 (API), AC-6, AC-6a, AC-7, AC-12 (удаление записи).
 - **Depends on:** 1
 - **Branch:** `feat/recording-upload-api`
+- **Milestone:** [Загрузка записи встречи · 2. API загрузки и удаления записи](https://github.com/StepanAndrosov/video-meet/milestone/3)
+- **Issues:**
+  - #12 POST /meetings/:id/recording: старт multipart-загрузки
+  - #13 POST …/recording/complete: завершение загрузки
+  - #14 DELETE /meetings/:id/recording: отмена и удаление
+  - #15 Ограничение частоты старта загрузки (throttler, 429)
+  - #16 E2E полного цикла загрузки и проверка памяти API
 - **Scope:**
   - API: `StartRecordingUploadCommand` → `POST /meetings/:id/recording` (тело: имя, MIME, размер; проверка типа по MIME и расширению, лимита, «только владелец» → `403`, вторая запись → `409`; создаёт запись в `uploading`, multipart-загрузку с ключом `meetings/<meetingId>/<recordingId>` и подписанные URL частей). `CompleteRecordingUploadCommand` → `POST …/complete` (список частей с `ETag`, сверка размера, статус `uploaded`). `DeleteRecordingCommand` → `DELETE` (в `uploading` — abort multipart, иначе удаление объекта; затем строка).
   - API: `@nestjs/throttler` на `POST` старта — 10 в час на пользователя, `429`.
@@ -83,6 +96,12 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Covers:** FR-17 (без блока записи), FR-18; AC-16 (без блока записи).
 - **Depends on:** — (использует существующие `GET /meetings`, `GET /meetings/:id`)
 - **Branch:** `feat/web-meeting-page`
+- **Milestone:** [Загрузка записи встречи · 3. Web: список встреч и страница встречи](https://github.com/StepanAndrosov/video-meet/milestone/2)
+- **Issues:**
+  - #8 Вынести сессию и редирект на /login в общий слой
+  - #9 Главная: список встреч со ссылками
+  - #10 Страница встречи /meetings/:id
+  - #11 UI-ревью и Playwright-проверка страниц встреч
 - **Scope:**
   - Web: маршрут `app/meetings/[id]/page.tsx` → `_pages/meeting` (данные встречи, skeleton, ошибка с «Повторить», not-found, редирект на `/login` без сессии); на главной (`_pages/home`) список встреч со ссылками вместо одного счётчика. Общие сессия/редирект — вынести в `shared` или `entities`, раз они нужны второй странице (по правилам `fsd`). `shared/api/endpoints/meetings.ts` — `getMeeting`.
   - Docs: `apps/web/CLAUDE.md`, `apps/web/README.md` (новый маршрут, слайс, перенос сессии).
@@ -99,6 +118,12 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Covers:** FR-7, FR-8, FR-9; AC-8, AC-9, AC-10.
 - **Depends on:** 2
 - **Branch:** `feat/recording-processing`
+- **Milestone:** [Загрузка записи встречи · 4. Обработка-заглушка на BullMQ](https://github.com/StepanAndrosov/video-meet/milestone/4)
+- **Issues:**
+  - #17 Redis в docker-compose
+  - #18 Очередь recording-processing и процессор-заглушка
+  - #19 Постановка в очередь после complete и восстановление при старте
+  - #20 E2E обработки: ready, failed, рестарт
 - **Scope:**
   - Infra: сервис `redis` в `docker-compose.yml`.
   - API: `@nestjs/bullmq`, очередь `recording-processing` за абстракцией «обработчик записи» (точка расширения для транскрипции — цель 2 PRD). Заглушка проверяет наличие объекта и размер, пишет `failed` с причиной. `CompleteRecordingUploadCommand` ставит задачу. Восстановление: при старте записи в `uploaded`/`processing` без активной задачи ставятся снова (идемпотентно, `jobId` = id записи).
@@ -119,6 +144,11 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Covers:** FR-13, FR-14, FR-16, FR-15 (обновление ссылки при перезагрузке); AC-13, AC-14 (UI), AC-15, AC-9 (причина в UI); состояния блока из раздела 8 PRD, кроме загрузки.
 - **Depends on:** 1, 3
 - **Branch:** `feat/web-recording-view`
+- **Milestone:** [Загрузка записи встречи · 5. Web: блок записи (просмотр, статус, опрос)](https://github.com/StepanAndrosov/video-meet/milestone/5)
+- **Issues:**
+  - #21 Блок «Запись»: карточка, плеер, пустые состояния
+  - #22 Опрос статуса записи и объявление через aria-live
+  - #23 UI-ревью и Playwright-проверка блока записи
 - **Scope:**
   - Web: блок «Запись» в `_pages/meeting` (или `entities/recording`, если понадобится в фазе 6 из `features`) — карточка (имя, размер, дата, статус текстом), `<video>`/`<audio>`, фолбэк «Воспроизведение недоступно в этом браузере» + «Скачать», пустые состояния для владельца и участника, skeleton, ошибка с «Повторить», `aria-live` для статуса. Опрос раз в 5–10 с в `uploaded`/`processing`, стоп в `ready`/`failed`. `shared/api/endpoints/recordings.ts` — `getRecording`.
   - Решить: оставить отдельный `GET …/recording` или добавить поле в `GET /meetings/:id` (открытый вопрос PRD); по умолчанию — отдельный.
@@ -135,6 +165,12 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Covers:** FR-2 (UI), FR-3 и FR-4 (клиент), FR-5, FR-11 (UI), FR-20; NFR multipart с повтором частей до 3 раз и доступности; AC-1, AC-2 (UI), AC-4, AC-5, AC-6 (UI), AC-12 (UI).
 - **Depends on:** 2, 5
 - **Branch:** `feat/web-recording-upload`
+- **Milestone:** [Загрузка записи встречи · 6. Web: загрузка и удаление записи](https://github.com/StepanAndrosov/video-meet/milestone/6)
+- **Issues:**
+  - #24 features/upload-recording: область загрузки и проверка файла
+  - #25 Загрузка частей с прогрессом, повтором и отменой
+  - #26 Удаление записи с подтверждением
+  - #27 UI-ревью и Playwright-проверка загрузки и удаления
 - **Scope:**
   - Web: `features/upload-recording` — область загрузки (клавиатура, 44×44 px), проверка типа и размера, `PUT` частей по подписанным URL с прогрессом (`XMLHttpRequest`, т. к. `fetch` не даёт прогресс отправки), повтор части до 3 раз, «Отменить» (abort + `DELETE`), «Загрузка прервалась» + «Повторить»/«Отменить», `beforeunload`. Удаление с диалогом подтверждения. Лимит и форматы на клиенте — с комментарием на схему API. Эндпоинты start/complete/delete в `shared/api/endpoints/recordings.ts`.
   - Docs: `apps/web/CLAUDE.md`, `apps/web/README.md` (первый слайс `features`).
@@ -151,6 +187,10 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Covers:** FR-10, FR-12; AC-11.
 - **Depends on:** 4, 6
 - **Branch:** `feat/recording-retry-replace`
+- **Milestone:** [Загрузка записи встречи · 7. Повтор обработки и замена записи](https://github.com/StepanAndrosov/video-meet/milestone/7)
+- **Issues:**
+  - #28 POST …/recording/retry: повтор обработки
+  - #29 Web: «Повторить обработку» и «Заменить»
 - **Scope:**
   - API: `RetryRecordingProcessingCommand` → `POST …/retry` (только владелец, только из `failed`, иначе `409`).
   - Web: «Повторить обработку» в состоянии `failed`; «Заменить» с подтверждением = `DELETE` + запуск загрузки из `features/upload-recording`.
@@ -164,6 +204,10 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Covers:** FR-19; AC-17.
 - **Depends on:** 2, 6
 - **Branch:** `feat/recording-stale-cleanup`
+- **Milestone:** [Загрузка записи встречи · 8. Очистка брошенных загрузок](https://github.com/StepanAndrosov/video-meet/milestone/8)
+- **Issues:**
+  - #30 Периодическая очистка брошенных загрузок
+  - #31 Web: состояние «Загрузка не завершена»
 - **Scope:**
   - API: периодическая задача (`@nestjs/schedule`, либо повторяемая задача BullMQ, если фаза 4 уже в `dev`) — abort multipart и удаление строки; порог в env (`RECORDING_STALE_UPLOAD_HOURS`, по умолчанию 24).
   - Web: состояние «Загрузка не завершена» для записи в `uploading`, открытой не в той сессии, что загружает, с «Начать заново» (`DELETE` + новая загрузка).
