@@ -1,6 +1,8 @@
 # video-meet
 
-npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). See `README.md` for scripts and ports; each app has its own `CLAUDE.md` / `AGENTS.md`.
+npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). See `README.md` for scripts and ports; each app has its own `CLAUDE.md` / `AGENTS.md`. Husky's `.husky/pre-commit` runs `npm run lint` and `npm test` on every commit: keep both passing.
+
+Requirements for a new feature are written before implementation with the `prd` skill (`.claude/skills/prd/SKILL.md`); PRDs live in `docs/prd/<feature-slug>.md`. A PRD is split into independent implementation phases with the `plan-phase` skill (`.claude/skills/plan-phase/SKILL.md`); plans live in `docs/plan/<feature-slug>.md`. A plan becomes a GitHub backlog (one milestone per phase, one issue per task of the phase, milestone and issue numbers written back into the plan) with the `issues` skill (`.claude/skills/issues/SKILL.md`).
 
 Any task that touches `apps/web` starts by loading the `fsd` skill (`.claude/skills/fsd/SKILL.md`): the frontend follows Feature-Sliced Design.
 
@@ -8,6 +10,7 @@ Any change to the UI in `apps/web` (pages, components, forms, styles) is tested 
 
 - load the `ui-ux-pro-max` skill (`.claude/skills/ui-ux-pro-max/SKILL.md`) and check the change against its rules (accessibility, touch targets, forms and feedback, layout, typography);
 - run the app (`npm run dev`) and check the changed screens visually with the Playwright MCP tools (`mcp__playwright__*`): open the page, take screenshots and look at them, at desktop and mobile width (375px), and go through the interactions (submit, validation errors, loading and error states) in the browser;
+- save every screenshot to `screenshots/` at the repo root (git-ignored): pass `mcp__playwright__browser_take_screenshot` a `filename` with the absolute path, e.g. `<repo root>/screenshots/login-error-375.png` (a relative name lands in `.playwright-mcp/`); name files `<page>-<state>-<width>.png`;
 - fix the problems found, or list them in the summary.
 
 ## Keep documentation in sync with the architecture

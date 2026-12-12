@@ -54,10 +54,20 @@ npm run dev        # watch mode
 npm run build      # compile to dist/
 npm run start:prod # run compiled build
 npm run lint       # ESLint + Prettier
-npm test           # Vitest unit tests
-npm run test:e2e   # Vitest e2e tests (need Postgres and a migrated database)
+npm test           # Vitest unit tests, src/**/*.spec.ts
+npm run test:e2e   # Vitest e2e tests, test/*.e2e-spec.ts (need Postgres and a migrated database)
+npm run test:cov   # unit tests with V8 coverage into coverage/
 npm run prisma:generate # regenerate the client after a schema change
 npm run prisma:migrate  # prisma migrate dev: create and apply migrations
 npm run prisma:deploy   # prisma migrate deploy: apply migrations (prod/CI)
 npm run prisma:studio   # browse the database
 ```
+
+## Tests
+
+Vitest, two suites:
+
+- **Unit** (`npm test`) — `src/**/*.spec.ts` beside the code: command handlers and `PasswordHasher` with `vi.fn()` stubs instead of Prisma and the buses. No database needed.
+- **E2E** (`npm run test:e2e`) — `test/auth.e2e-spec.ts`, `test/meetings.e2e-spec.ts`: the full `AppModule` over HTTP with `supertest`, against the Postgres from `DATABASE_URL` in `.env`. Start it first from the repo root: `npm run db:up && npm run db:migrate`. Each test registers users with unique logins, so runs leave rows in the database but never collide.
+
+Conventions and what to cover: `AGENTS.md`, section Tests.

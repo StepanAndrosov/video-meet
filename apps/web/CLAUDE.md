@@ -22,7 +22,7 @@ There is no test runner in this app yet. Formatting is Prettier from the repo ro
 
 **Before any frontend task, load the `fsd` skill** (`.claude/skills/fsd/SKILL.md` at the repo root) and place code by its rules; finish with `npm run lint:fsd`.
 
-**After any UI change, review it with the `ui-ux-pro-max` skill** and check the changed screens visually with Playwright MCP (`npm run dev`, screenshots at desktop and 375px width, error and loading states); see the root `CLAUDE.md`.
+**After any UI change, review it with the `ui-ux-pro-max` skill** and check the changed screens visually with Playwright MCP (`npm run dev`, screenshots at desktop and 375px width, error and loading states; screenshots go to the repo-root `screenshots/` folder); see the root `CLAUDE.md`.
 
 - `app/` (root of `apps/web`) — Next.js routing only: `layout.tsx`, `page.tsx`, `login/page.tsx`, `register/page.tsx` re-export from FSD layers; `favicon.ico`.
 - `src/_app/` — layer app: `layout/` (root layout, Geist fonts, `metadata`), `styles/` (`globals.css`).

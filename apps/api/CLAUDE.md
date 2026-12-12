@@ -14,9 +14,10 @@ npm run typecheck  # tsc --noEmit
 npm run lint       # ESLint + Prettier (lint:fix to fix)
 npm test           # Vitest unit tests, src/**/*.spec.ts
 npm run test:e2e   # Vitest e2e tests, test/*.e2e-spec.ts: need Postgres and applied migrations
+npm run test:cov   # unit tests with coverage
 ```
 
-Before finishing a change, run `typecheck`, `lint` and `test`; run `test:e2e` when routes or handlers change. Postgres for e2e: `npm run db:up` and `npm run db:migrate` from the repo root.
+Before finishing a change, run `typecheck`, `lint` and `test`; run `test:e2e` when routes or handlers change. Postgres for e2e: `npm run db:up` and `npm run db:migrate` from the repo root. How tests are written: `AGENTS.md`, section Tests.
 
 Dependencies: install from the repo root with `npm install <pkg> -w @video-meet/api` (one `package-lock.json` at the root). Check for a first-party `@nestjs/*` package first (list in `AGENTS.md`) and match its major version to `@nestjs/core`.
 
