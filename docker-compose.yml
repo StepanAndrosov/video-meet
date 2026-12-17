@@ -19,5 +19,76 @@ services:
       timeout: 5s
       retries: 10
 
+  # S3-compatible storage for meeting recordings. The upstream MinIO images
+  # are no longer published, so this is the community build of the last
+  # MinIO release, pinned to a version.
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    container_name: video-meet-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-video_meet}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-video_meet_secret}
+      # Parts of multipart uploads nobody completed are removed after a day
+      MINIO_API_STALE_UPLOADS_EXPIRY: 24h
+    ports:
+      - '${MINIO_PORT:-9000}:9000'
+      - '${MINIO_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-off: creates the bucket and sets its CORS and lifecycle rules through
+  # the S3 API, so it works with any S3-compatible storage. Safe to rerun.
+  minio-init:
+    image: amazon/aws-cli:2.44.2
+    container_name: video-meet-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: 'no'
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-video_meet}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-video_meet_secret}
+      AWS_DEFAULT_REGION: us-east-1
+      BUCKET: ${STORAGE_BUCKET:-video-meet-recordings}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -e
+        s3api() { aws --endpoint-url http://minio:9000 s3api "$$@"; }
+        s3api head-bucket --bucket "$$BUCKET" 2>/dev/null \
+          || s3api create-bucket --bucket "$$BUCKET"
+        # Private bucket: objects are reached only through presigned URLs
+        s3api delete-bucket-policy --bucket "$$BUCKET"
+        # The browser uploads parts with PUT and must read each part's ETag
+        s3api put-bucket-cors --bucket "$$BUCKET" --cors-configuration "{
+          \"CORSRules\": [{
+            \"AllowedOrigins\": [\"$$WEB_ORIGIN\"],
+            \"AllowedMethods\": [\"PUT\", \"GET\", \"HEAD\"],
+            \"AllowedHeaders\": [\"*\"],
+            \"ExposeHeaders\": [\"ETag\"],
+            \"MaxAgeSeconds\": 3600
+          }]
+        }" || echo "warning: bucket CORS is not supported by this storage"
+        # A safety net only: abandoned uploads are cleaned up by the API
+        s3api put-bucket-lifecycle-configuration --bucket "$$BUCKET" \
+          --lifecycle-configuration '{
+            "Rules": [{
+              "ID": "abort-incomplete-multipart-uploads",
+              "Status": "Enabled",
+              "Filter": {},
+              "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+            }]
+          }' || echo "warning: bucket lifecycle rules are not supported by this storage"
+        echo "bucket $$BUCKET is ready"
+
 volumes:
   postgres-data:
+  minio-data:
