@@ -1,0 +1,76 @@
+export interface SignedPart {
+  partNumber: number;
+  url: string;
+}
+
+export interface UploadedPart {
+  partNumber: number;
+  etag: string;
+}
+
+export interface MultipartUploadInfo {
+  key: string;
+  uploadId: string;
+}
+
+export interface StoredObject {
+  /** Bytes */
+  size: number;
+  contentType: string | undefined;
+}
+
+export interface SignDownloadOptions {
+  /** Original file name, sent back in Content-Disposition */
+  fileName: string;
+  contentType: string;
+  /** `inline` plays in the browser, `attachment` saves the file */
+  disposition: 'inline' | 'attachment';
+  /** Seconds the URL stays valid */
+  ttl: number;
+}
+
+/**
+ * The file storage of the app: an S3-compatible bucket. Handlers depend on
+ * this class only, never on the AWS SDK; it is also the injection token.
+ * Every method rejects with `ServiceUnavailableException` (503) when the
+ * storage cannot be reached or fails.
+ */
+export abstract class StorageService {
+  /** Presigned GET of an object, for playback or download. */
+  abstract signDownload(
+    key: string,
+    options: SignDownloadOptions,
+  ): Promise<string>;
+
+  /** Starts a multipart upload; the browser uploads the parts itself. */
+  abstract createMultipartUpload(
+    key: string,
+    contentType: string,
+  ): Promise<{ uploadId: string }>;
+
+  /** Presigned PUT URLs for the given parts of a multipart upload. */
+  abstract signUploadParts(
+    key: string,
+    uploadId: string,
+    partNumbers: number[],
+    ttl: number,
+  ): Promise<SignedPart[]>;
+
+  abstract completeMultipartUpload(
+    key: string,
+    uploadId: string,
+    parts: UploadedPart[],
+  ): Promise<void>;
+
+  /** Drops the uploaded parts. An upload that no longer exists is not an error. */
+  abstract abortMultipartUpload(key: string, uploadId: string): Promise<void>;
+
+  /** Unfinished multipart uploads whose key starts with `prefix`. */
+  abstract listMultipartUploads(prefix: string): Promise<MultipartUploadInfo[]>;
+
+  /** Size and type of an object, or `null` when there is no such object. */
+  abstract headObject(key: string): Promise<StoredObject | null>;
+
+  /** Removes an object. A missing object is not an error. */
+  abstract deleteObject(key: string): Promise<void>;
+}

@@ -13,11 +13,11 @@ npm run dev        # nest start --watch
 npm run typecheck  # tsc --noEmit
 npm run lint       # ESLint + Prettier (lint:fix to fix)
 npm test           # Vitest unit tests, src/**/*.spec.ts
-npm run test:e2e   # Vitest e2e tests, test/*.e2e-spec.ts: need Postgres and applied migrations
+npm run test:e2e   # Vitest e2e tests, test/*.e2e-spec.ts: need Postgres, applied migrations and MinIO
 npm run test:cov   # unit tests with coverage
 ```
 
-Before finishing a change, run `typecheck`, `lint` and `test`; run `test:e2e` when routes or handlers change. Postgres for e2e: `npm run db:up` and `npm run db:migrate` from the repo root. How tests are written: `AGENTS.md`, section Tests.
+Before finishing a change, run `typecheck`, `lint` and `test`; run `test:e2e` when routes or handlers change. Postgres and MinIO for e2e: `npm run db:up` and `npm run db:migrate` from the repo root. How tests are written: `AGENTS.md`, section Tests.
 
 Dependencies: install from the repo root with `npm install <pkg> -w @video-meet/api` (one `package-lock.json` at the root). Check for a first-party `@nestjs/*` package first (list in `AGENTS.md`) and match its major version to `@nestjs/core`.
 
@@ -34,6 +34,6 @@ Dependencies: install from the repo root with `npm install <pkg> -w @video-meet/
 
 - Relative imports end in `.js`, also in tests; Prisma types come from `../generated/prisma/client.js`. After editing `prisma/schema.prisma` run `npm run prisma:migrate`, which also regenerates the client.
 - ESLint enables the type-checked `no-unsafe-*` rules in tests too: type `vi.fn<...>()` mocks and the arguments of `mockImplementation`, and cast stubs with `as unknown as PrismaService` / `QueryBus`.
-- `main.ts` reads `PORT` and `WEB_ORIGIN` from `process.env`; `src/config/env.ts` validates only `DATABASE_URL`, `JWT_SECRET` and `JWT_EXPIRES_IN`. A new required variable goes into `env.ts`, `.env.example` and the README table.
+- `main.ts` reads `PORT` and `WEB_ORIGIN` from `process.env`; `src/config/env.ts` validates the rest (`DATABASE_URL`, `JWT_*`, `STORAGE_*`, `RECORDING_URL_TTL_SECONDS`), so the app, and every e2e suite, fails to start without the storage variables in `.env`. A new required variable goes into `env.ts`, `.env.example` and the README table.
 - Errors thrown in a handler reach the client as they are: throw Nest HTTP exceptions, and map another module's domain errors (e.g. `LoginTakenError`) in the calling handler.
 - Do not leak `passwordHash`: `GetUserByLoginQuery` returns the whole `User` for auth only; responses are built explicitly (`toMeetingResponse`, `AccessTokenIssuer`).

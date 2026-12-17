@@ -19,9 +19,10 @@
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:up": "docker compose up -d --wait",
+    "db:up": "docker compose up -d --wait && docker compose wait minio-init",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",
+    "storage:logs": "docker compose logs -f minio minio-init",
     "db:migrate": "npm run prisma:migrate -w @video-meet/api",
     "prepare": "husky"
   },
