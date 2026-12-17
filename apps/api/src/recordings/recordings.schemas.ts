@@ -2,6 +2,24 @@ import { z } from 'zod';
 
 export const recordingMeetingIdSchema = z.uuid();
 
+export const startRecordingUploadSchema = z.object({
+  // Original file name: shown to users, never part of the object key
+  fileName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    // eslint-disable-next-line no-control-regex
+    .regex(/^[^\u0000-\u001f\u007f/\\]+$/, 'No control characters or slashes'),
+  mimeType: z.string().trim().min(1).max(255),
+  // Bytes; the limit RECORDING_MAX_SIZE_BYTES is checked by the handler
+  size: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+});
+
+export type StartRecordingUploadDto = z.infer<
+  typeof startRecordingUploadSchema
+>;
+
 export type RecordingStatusValue =
   'uploading' | 'uploaded' | 'processing' | 'ready' | 'failed';
 
@@ -35,4 +53,22 @@ export interface RecordingResponse {
 /** `recording` is null when the meeting has no recording. */
 export interface GetRecordingResponse {
   recording: RecordingResponse | null;
+}
+
+export interface UploadPartResponse {
+  partNumber: number;
+  /** Presigned URL: `PUT` the bytes of the part, keep the `ETag` header */
+  url: string;
+}
+
+export interface StartRecordingUploadResponse {
+  /** The new recording, status `uploading` */
+  recording: RecordingResponse;
+  upload: {
+    /** Bytes in each part; the last part holds the rest of the file */
+    partSize: number;
+    parts: UploadPartResponse[];
+    /** When the part URLs stop working, ISO 8601 */
+    urlsExpireAt: string;
+  };
 }

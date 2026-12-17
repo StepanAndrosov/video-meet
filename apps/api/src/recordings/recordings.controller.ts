@@ -1,18 +1,25 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
-import { QueryBus } from '@nestjs/cqrs';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { JwtPayload } from '../auth/auth.schemas.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { StartRecordingUploadCommand } from './commands/start-recording-upload.command.js';
 import { GetRecordingQuery } from './queries/get-recording.query.js';
 import {
   type GetRecordingResponse,
   recordingMeetingIdSchema,
+  type StartRecordingUploadDto,
+  type StartRecordingUploadResponse,
+  startRecordingUploadSchema,
 } from './recordings.schemas.js';
 
 @Controller('meetings/:id/recording')
 @UseGuards(JwtAuthGuard)
 export class RecordingsController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
+  ) {}
 
   @Get()
   find(
@@ -20,5 +27,23 @@ export class RecordingsController {
     @Param('id', { schema: recordingMeetingIdSchema }) meetingId: string,
   ): Promise<GetRecordingResponse> {
     return this.queryBus.execute(new GetRecordingQuery(meetingId, user.sub));
+  }
+
+  @Post()
+  startUpload(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', { schema: recordingMeetingIdSchema }) meetingId: string,
+    @Body({ schema: startRecordingUploadSchema })
+    { fileName, mimeType, size }: StartRecordingUploadDto,
+  ): Promise<StartRecordingUploadResponse> {
+    return this.commandBus.execute(
+      new StartRecordingUploadCommand(
+        meetingId,
+        user.sub,
+        fileName,
+        mimeType,
+        size,
+      ),
+    );
   }
 }

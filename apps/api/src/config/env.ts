@@ -22,6 +22,13 @@ const envSchema = z.object({
     .min(1)
     .max(900)
     .default(900),
+  // Largest recording accepted for upload (FR-4), 2 GiB by default
+  RECORDING_MAX_SIZE_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(Number.MAX_SAFE_INTEGER)
+    .default(2 * 1024 ** 3),
 });
 
 export type Env = z.infer<typeof envSchema>;

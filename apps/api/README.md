@@ -19,6 +19,7 @@ Copy `.env.example` to `.env`. The app (`@nestjs/config`, validated in `src/conf
 | `STORAGE_ACCESS_KEY`        | yes      |                         | Storage access key                                                                             |
 | `STORAGE_SECRET_KEY`        | yes      |                         | Storage secret key                                                                             |
 | `RECORDING_URL_TTL_SECONDS` | no       | `900`                   | Lifetime of presigned playback and download URLs, 1–900                                        |
+| `RECORDING_MAX_SIZE_BYTES`  | no       | `2147483648`            | Largest recording accepted for upload, bytes (2 GiB)                                           |
 
 ## Auth API
 
@@ -43,24 +44,30 @@ Every route needs `Authorization: Bearer <accessToken>`, otherwise `401`.
 
 ## Recordings API
 
-Needs `Authorization: Bearer <accessToken>`, otherwise `401`.
+Needs `Authorization: Bearer <accessToken>`, otherwise `401`. Every route answers `400` when the id is not a UUID, `404` when the meeting does not exist or the user may not see it, and `503` when the storage is unavailable.
 
-| Route                         | Success             | Errors                                                                                    |
-| ----------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
-| `GET /meetings/:id/recording` | `200 { recording }` | `400` id is not a UUID, `404` meeting not found or not visible, `503` storage unavailable |
+| Route                          | Body                           | Success                     | Errors                                                                        |
+| ------------------------------ | ------------------------------ | --------------------------- | ----------------------------------------------------------------------------- |
+| `GET /meetings/:id/recording`  |                                | `200 { recording }`         |                                                                               |
+| `POST /meetings/:id/recording` | `{ fileName, mimeType, size }` | `201 { recording, upload }` | `400` invalid body, type or size; `403` not the owner; `409` recording exists |
 
 `recording` is `null` when the meeting has no recording, so "no recording" (`200`) differs from "no access" (`404`). Otherwise it is `{ id, meetingId, uploadedById, fileName, mimeType, size, status, error, createdAt, updatedAt, playbackUrl, downloadUrl, urlsExpireAt }`: `status` is `uploading`, `uploaded`, `processing`, `ready` or `failed` (`error` holds the reason); `size` is in bytes. `playbackUrl` (`Content-Disposition: inline`) and `downloadUrl` (`attachment`, original file name) are presigned URLs of the private bucket that expire at `urlsExpireAt` (`RECORDING_URL_TTL_SECONDS`); request the route again for fresh ones. Both are `null` while the status is `uploading`. The owner and the participants of the meeting may read it.
+
+Uploading: the file goes from the client straight to the bucket, never through the API. Only the owner of the meeting uploads, one recording per meeting.
+
+1. `POST /meetings/:id/recording` with the file's name, MIME type and size in bytes. Accepted: `mp4`, `webm`, `mov`, `mp3`, `m4a`, `wav`, `ogg`, checked by extension and MIME type together; at most `RECORDING_MAX_SIZE_BYTES`. The answer holds the new recording (status `uploading`) and `upload: { partSize, parts: [{ partNumber, url }], urlsExpireAt }`: the file cut into parts of `partSize` bytes (10 MiB, the last part smaller), one presigned URL per part, valid for 6 hours.
+2. `PUT` each part's bytes to its `url` and keep the `ETag` response header (the bucket's CORS exposes it).
 
 ## Architecture
 
 Modules (`auth`, `users`, `meetings`, `recordings`) follow CQRS with `@nestjs/cqrs`: controllers send commands (writes, actions) and queries (reads) to `CommandBus` / `QueryBus`, and one handler per command or query does the work. Modules talk to each other only through these buses. Conventions: `AGENTS.md`, section CQRS.
 
-| Module       | Commands            | Queries                        |
-| ------------ | ------------------- | ------------------------------ |
-| `auth`       | `Register`, `Login` |                                |
-| `users`      | `CreateUser`        | `GetUserByLogin`, `UsersExist` |
-| `meetings`   | `CreateMeeting`     | `GetMeetings`, `GetMeeting`    |
-| `recordings` |                     | `GetRecording`                 |
+| Module       | Commands               | Queries                        |
+| ------------ | ---------------------- | ------------------------------ |
+| `auth`       | `Register`, `Login`    |                                |
+| `users`      | `CreateUser`           | `GetUserByLogin`, `UsersExist` |
+| `meetings`   | `CreateMeeting`        | `GetMeetings`, `GetMeeting`    |
+| `recordings` | `StartRecordingUpload` | `GetRecording`                 |
 
 `storage` is not a CQRS module: `StorageModule` exports `StorageService`, the S3 bucket (MinIO locally, `@aws-sdk/client-s3`), which handlers of other modules inject.
 

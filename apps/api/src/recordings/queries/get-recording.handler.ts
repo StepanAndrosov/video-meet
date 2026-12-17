@@ -5,6 +5,7 @@ import type { MeetingRecording } from '../../generated/prisma/client.js';
 import { GetMeetingQuery } from '../../meetings/queries/get-meeting.query.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { StorageService } from '../../storage/storage.service.js';
+import { toRecordingResponse } from '../recording.mapper.js';
 import type {
   GetRecordingResponse,
   RecordingResponse,
@@ -39,21 +40,7 @@ export class GetRecordingHandler implements IQueryHandler<GetRecordingQuery> {
   private async toResponse(
     recording: MeetingRecording,
   ): Promise<RecordingResponse> {
-    const response: RecordingResponse = {
-      id: recording.id,
-      meetingId: recording.meetingId,
-      uploadedById: recording.uploadedById,
-      fileName: recording.fileName,
-      mimeType: recording.mimeType,
-      size: Number(recording.size),
-      status: recording.status,
-      error: recording.error,
-      createdAt: recording.createdAt.toISOString(),
-      updatedAt: recording.updatedAt.toISOString(),
-      playbackUrl: null,
-      downloadUrl: null,
-      urlsExpireAt: null,
-    };
+    const response = toRecordingResponse(recording);
     // Until the upload completes there is no object to link to
     if (recording.status === 'uploading') {
       return response;

@@ -34,6 +34,6 @@ Dependencies: install from the repo root with `npm install <pkg> -w @video-meet/
 
 - Relative imports end in `.js`, also in tests; Prisma types come from `../generated/prisma/client.js`. After editing `prisma/schema.prisma` run `npm run prisma:migrate`, which also regenerates the client.
 - ESLint enables the type-checked `no-unsafe-*` rules in tests too: type `vi.fn<...>()` mocks and the arguments of `mockImplementation`, and cast stubs with `as unknown as PrismaService` / `QueryBus`.
-- `main.ts` reads `PORT` and `WEB_ORIGIN` from `process.env`; `src/config/env.ts` validates the rest (`DATABASE_URL`, `JWT_*`, `STORAGE_*`, `RECORDING_URL_TTL_SECONDS`), so the app, and every e2e suite, fails to start without the storage variables in `.env`. A new required variable goes into `env.ts`, `.env.example` and the README table.
+- `main.ts` reads `PORT` and `WEB_ORIGIN` from `process.env`; `src/config/env.ts` validates the rest (`DATABASE_URL`, `JWT_*`, `STORAGE_*`, `RECORDING_*`), so the app, and every e2e suite, fails to start without the storage variables in `.env`. A new required variable goes into `env.ts`, `.env.example` and the README table.
 - Errors thrown in a handler reach the client as they are: throw Nest HTTP exceptions, and map another module's domain errors (e.g. `LoginTakenError`) in the calling handler.
 - Do not leak `passwordHash`: `GetUserByLoginQuery` returns the whole `User` for auth only; responses are built explicitly (`toMeetingResponse`, `AccessTokenIssuer`).
