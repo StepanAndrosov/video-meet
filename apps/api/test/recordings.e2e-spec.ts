@@ -444,6 +444,13 @@ describe('Recordings (e2e)', () => {
       const meetingId = await createdMeeting(owner);
       const otherMeetingId = await createdMeeting(other);
       const file = { fileName: 'call.mp3', mimeType: 'audio/mpeg', size: 1 };
+      // Refused starts are not counted
+      for (let i = 0; i < 12; i++) {
+        await startUpload(owner, meetingId, {
+          ...file,
+          fileName: 'call.avi',
+        }).expect(400);
+      }
 
       for (let i = 0; i < 10; i++) {
         await startUpload(owner, meetingId, file).expect(201);

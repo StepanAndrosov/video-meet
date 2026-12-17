@@ -7,19 +7,14 @@ import { DeleteRecordingHandler } from './commands/delete-recording.handler.js';
 import { StartRecordingUploadHandler } from './commands/start-recording-upload.handler.js';
 import { GetRecordingHandler } from './queries/get-recording.handler.js';
 import { RecordingsController } from './recordings.controller.js';
-import {
-  UPLOAD_START_LIMIT,
-  UPLOAD_START_TTL_MS,
-} from './user-throttler.guard.js';
 
 @Module({
   imports: [
     AuthModule,
     StorageModule,
-    // Applied by UserThrottlerGuard to the start of an upload only
-    ThrottlerModule.forRoot([
-      { limit: UPLOAD_START_LIMIT, ttl: UPLOAD_START_TTL_MS },
-    ]),
+    // Only for its ThrottlerStorage: StartRecordingUploadHandler counts the
+    // starts itself, after its checks, so failed requests do not count
+    ThrottlerModule.forRoot({ throttlers: [] }),
   ],
   controllers: [RecordingsController],
   providers: [

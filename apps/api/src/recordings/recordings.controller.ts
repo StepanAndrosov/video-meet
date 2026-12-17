@@ -26,7 +26,6 @@ import {
   type StartRecordingUploadResponse,
   startRecordingUploadSchema,
 } from './recordings.schemas.js';
-import { UserThrottlerGuard } from './user-throttler.guard.js';
 
 @Controller('meetings/:id/recording')
 @UseGuards(JwtAuthGuard)
@@ -44,9 +43,7 @@ export class RecordingsController {
     return this.queryBus.execute(new GetRecordingQuery(meetingId, user.sub));
   }
 
-  // After the class-level JwtAuthGuard, so the limit is counted per user
   @Post()
-  @UseGuards(UserThrottlerGuard)
   startUpload(
     @CurrentUser() user: JwtPayload,
     @Param('id', { schema: recordingMeetingIdSchema }) meetingId: string,

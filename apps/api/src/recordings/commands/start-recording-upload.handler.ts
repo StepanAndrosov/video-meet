@@ -3,9 +3,11 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
+import { ThrottlerException, ThrottlerStorage } from '@nestjs/throttler';
 import type { Env } from '../../config/env.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { GetMeetingQuery } from '../../meetings/queries/get-meeting.query.js';
@@ -23,6 +25,11 @@ import { StartRecordingUploadCommand } from './start-recording-upload.command.js
  */
 export const UPLOAD_URL_TTL_SECONDS = 6 * 60 * 60;
 
+/** Uploads a user may start in `UPLOAD_START_WINDOW_MS` (NFR, `429` over it). */
+export const UPLOAD_START_LIMIT = 10;
+export const UPLOAD_START_WINDOW_MS = 60 * 60 * 1000;
+const UPLOAD_START_THROTTLER = 'recording-upload-start';
+
 const RECORDING_EXISTS = 'The meeting already has a recording';
 
 @CommandHandler(StartRecordingUploadCommand)
@@ -32,6 +39,7 @@ export class StartRecordingUploadHandler implements ICommandHandler<StartRecordi
     private readonly queryBus: QueryBus,
     private readonly storage: StorageService,
     private readonly config: ConfigService<Env, true>,
+    @Inject(ThrottlerStorage) private readonly throttler: ThrottlerStorage,
   ) {}
 
   async execute({
@@ -71,6 +79,8 @@ export class StartRecordingUploadHandler implements ICommandHandler<StartRecordi
     if (existing) {
       throw new ConflictException(RECORDING_EXISTS);
     }
+
+    await this.countStart(userId);
 
     // The key is made by the server; the user's file name stays in the row
     const id = randomUUID();
@@ -121,5 +131,25 @@ export class StartRecordingUploadHandler implements ICommandHandler<StartRecordi
       recording: toRecordingResponse(recording),
       upload: { partSize, parts, urlsExpireAt: urlsExpireAt.toISOString() },
     };
+  }
+
+  /**
+   * Counts a start of the user that passed every check; over the limit, 429.
+   * A sliding window of one hour without a block: a refused start is not
+   * counted, and each start stops counting an hour after it was made.
+   */
+  private async countStart(userId: string): Promise<void> {
+    const { isBlocked } = await this.throttler.increment(
+      `${UPLOAD_START_THROTTLER}:${userId}`,
+      UPLOAD_START_WINDOW_MS,
+      UPLOAD_START_LIMIT,
+      0,
+      UPLOAD_START_THROTTLER,
+    );
+    if (isBlocked) {
+      throw new ThrottlerException(
+        `At most ${UPLOAD_START_LIMIT} uploads can be started in an hour`,
+      );
+    }
   }
 }

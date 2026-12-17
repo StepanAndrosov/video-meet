@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { QueryBus } from '@nestjs/cqrs';
+import { ThrottlerException, type ThrottlerStorage } from '@nestjs/throttler';
 import type { Env } from '../../config/env.js';
 import {
   type MeetingRecording,
@@ -22,6 +23,8 @@ import type {
 import { StartRecordingUploadCommand } from './start-recording-upload.command.js';
 import {
   StartRecordingUploadHandler,
+  UPLOAD_START_LIMIT,
+  UPLOAD_START_WINDOW_MS,
   UPLOAD_URL_TTL_SECONDS,
 } from './start-recording-upload.handler.js';
 
@@ -91,6 +94,7 @@ describe('StartRecordingUploadHandler', () => {
   const abortMultipartUpload =
     vi.fn<(key: string, uploadId: string) => Promise<void>>();
   const get = vi.fn<(key: keyof Env) => unknown>();
+  const increment = vi.fn<ThrottlerStorage['increment']>();
   const handler = new StartRecordingUploadHandler(
     { meetingRecording: { findUnique, create } } as unknown as PrismaService,
     { execute } as unknown as QueryBus,
@@ -100,7 +104,14 @@ describe('StartRecordingUploadHandler', () => {
       abortMultipartUpload,
     } as unknown as StorageService,
     { get } as unknown as ConfigService<Env, true>,
+    { increment },
   );
+  const blocked = (isBlocked: boolean) => ({
+    totalHits: 1,
+    timeToExpire: 3600,
+    isBlocked,
+    timeToBlockExpire: 0,
+  });
 
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW });
@@ -126,6 +137,7 @@ describe('StartRecordingUploadHandler', () => {
     );
     abortMultipartUpload.mockReset().mockResolvedValue();
     get.mockReset().mockReturnValue(LIMIT);
+    increment.mockReset().mockResolvedValue(blocked(false));
   });
 
   afterEach(() => {
@@ -241,6 +253,36 @@ describe('StartRecordingUploadHandler', () => {
     ).resolves.toBeTruthy();
   });
 
+  it('counts the start per user in a sliding hour', async () => {
+    await handler.execute(command());
+
+    expect(increment).toHaveBeenCalledWith(
+      `recording-upload-start:${OWNER}`,
+      UPLOAD_START_WINDOW_MS,
+      UPLOAD_START_LIMIT,
+      0,
+      'recording-upload-start',
+    );
+  });
+
+  it('returns 429 over the limit of starts, before any upload', async () => {
+    increment.mockResolvedValue(blocked(true));
+
+    await expect(handler.execute(command())).rejects.toBeInstanceOf(
+      ThrottlerException,
+    );
+    expect(createMultipartUpload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['403', { userId: PARTICIPANT }],
+    ['400 on the type', { fileName: 'call.avi', mimeType: 'video/x-msvideo' }],
+    ['400 on the size', { size: LIMIT + 1 }],
+  ])('does not count a start refused with %s', async (_case, overrides) => {
+    await expect(handler.execute(command(overrides))).rejects.toThrow();
+    expect(increment).not.toHaveBeenCalled();
+  });
+
   it('returns 409 when the meeting already has a recording', async () => {
     findUnique.mockResolvedValue({ id: 'recording-id' });
 
@@ -248,6 +290,7 @@ describe('StartRecordingUploadHandler', () => {
       ConflictException,
     );
     expect(createMultipartUpload).not.toHaveBeenCalled();
+    expect(increment).not.toHaveBeenCalled();
   });
 
   it('returns 409 and aborts the upload when another one won the race', async () => {
