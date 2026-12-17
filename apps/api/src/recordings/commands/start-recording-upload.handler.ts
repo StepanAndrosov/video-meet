@@ -11,7 +11,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { GetMeetingQuery } from '../../meetings/queries/get-meeting.query.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { StorageService } from '../../storage/storage.service.js';
-import { checkFileType, partLayout } from '../recording-file.js';
+import { checkFileType, partLayout, partSizes } from '../recording-file.js';
 import { toRecordingResponse } from '../recording.mapper.js';
 import type { StartRecordingUploadResponse } from '../recordings.schemas.js';
 import { StartRecordingUploadCommand } from './start-recording-upload.command.js';
@@ -80,7 +80,7 @@ export class StartRecordingUploadHandler implements ICommandHandler<StartRecordi
       type.mimeType,
     );
 
-    const { partSize, partCount } = partLayout(size);
+    const { partSize } = partLayout(size);
     const urlsExpireAt = new Date(Date.now() + UPLOAD_URL_TTL_SECONDS * 1000);
     let parts;
     let recording;
@@ -88,7 +88,7 @@ export class StartRecordingUploadHandler implements ICommandHandler<StartRecordi
       parts = await this.storage.signUploadParts(
         storageKey,
         uploadId,
-        Array.from({ length: partCount }, (_, i) => i + 1),
+        partSizes(size),
         UPLOAD_URL_TTL_SECONDS,
       );
       recording = await this.prisma.meetingRecording.create({

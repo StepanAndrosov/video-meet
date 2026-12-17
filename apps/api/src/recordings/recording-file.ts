@@ -64,3 +64,14 @@ export function partLayout(size: number): PartLayout {
   const partSize = Math.max(MIN_PART_SIZE, Math.ceil(size / MAX_PARTS));
   return { partSize, partCount: Math.max(1, Math.ceil(size / partSize)) };
 }
+
+/** Number and size in bytes of every part of a file of `size` bytes. */
+export function partSizes(
+  size: number,
+): { partNumber: number; size: number }[] {
+  const { partSize, partCount } = partLayout(size);
+  return Array.from({ length: partCount }, (_, i) => ({
+    partNumber: i + 1,
+    size: i < partCount - 1 ? partSize : size - partSize * (partCount - 1),
+  }));
+}

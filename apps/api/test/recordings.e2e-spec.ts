@@ -96,7 +96,12 @@ describe('Recordings (e2e)', () => {
       storageKey,
       'video/mp4',
     );
-    const [part] = await storage.signUploadParts(storageKey, uploadId, [1], 60);
+    const [part] = await storage.signUploadParts(
+      storageKey,
+      uploadId,
+      [{ partNumber: 1, size: FILE_CONTENT.length }],
+      60,
+    );
     const put = await fetch(part.url, { method: 'PUT', body: FILE_CONTENT });
     expect(put.status).toBe(200);
     await storage.completeMultipartUpload(storageKey, uploadId, [
@@ -251,6 +256,9 @@ describe('Recordings (e2e)', () => {
         .set(auth(user))
         .send({ parts });
 
+    const deleteRecording = (user: TestUser, meetingId: string) =>
+      server().delete(`/meetings/${meetingId}/recording`).set(auth(user));
+
     /** PUTs each part of `file` to its URL, as the browser does. */
     async function putParts(
       { upload }: StartBody,
@@ -340,27 +348,29 @@ describe('Recordings (e2e)', () => {
       ]).expect(400);
     });
 
-    it('returns 400 and drops the recording when the file is smaller than declared', async () => {
+    it.each([
+      ['larger', 10],
+      ['smaller', -10],
+    ])('refuses a part %s than the declared size', async (_case, extra) => {
       const owner = await registerUser();
       const meetingId = await createdMeeting(owner);
       const started = await startUpload(owner, meetingId, {
         fileName: 'call.mp3',
         mimeType: 'audio/mpeg',
-        size: FILE_CONTENT.length + 10,
+        size: 100,
       }).expect(201);
-      const parts = await putParts(started.body as StartBody, FILE_CONTENT);
+      const [part] = (started.body as StartBody).upload.parts;
 
-      await completeUpload(owner, meetingId, parts).expect(400);
+      const put = await fetch(part.url, {
+        method: 'PUT',
+        body: new Uint8Array(100 + extra),
+      });
 
-      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
-      const { recording } = started.body as StartBody;
-      expect(
-        await storage.headObject(`meetings/${meetingId}/${recording.id}`),
-      ).toBeNull();
+      expect(put.status).toBe(403);
+      const key = `meetings/${meetingId}/${(started.body as StartBody).recording.id}`;
+      await deleteRecording(owner, meetingId).expect(204);
+      expect(await storage.listMultipartUploads(key)).toEqual([]);
     });
-
-    const deleteRecording = (user: TestUser, meetingId: string) =>
-      server().delete(`/meetings/${meetingId}/recording`).set(auth(user));
 
     it('cancels an upload and leaves nothing in the bucket', async () => {
       const owner = await registerUser();

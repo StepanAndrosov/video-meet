@@ -63,8 +63,16 @@ describe('S3StorageService', () => {
   });
 
   describe('signUploadParts', () => {
-    it('signs a PUT per part without checksum parameters', async () => {
-      const parts = await storage.signUploadParts(KEY, 'upload-1', [1, 2], 300);
+    it('signs a PUT per part with its size, without checksum parameters', async () => {
+      const parts = await storage.signUploadParts(
+        KEY,
+        'upload-1',
+        [
+          { partNumber: 1, size: 10 },
+          { partNumber: 2, size: 3 },
+        ],
+        300,
+      );
 
       expect(parts.map((p) => p.partNumber)).toEqual([1, 2]);
       for (const { partNumber, url } of parts) {
@@ -72,6 +80,9 @@ describe('S3StorageService', () => {
         expect(searchParams.get('partNumber')).toBe(String(partNumber));
         expect(searchParams.get('uploadId')).toBe('upload-1');
         expect(searchParams.get('X-Amz-Expires')).toBe('300');
+        expect(searchParams.get('X-Amz-SignedHeaders')).toBe(
+          'content-length;host',
+        );
         expect(url).not.toMatch(/x-amz-checksum|x-amz-sdk-checksum/i);
       }
     });

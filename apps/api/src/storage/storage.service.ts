@@ -3,6 +3,12 @@ export interface SignedPart {
   url: string;
 }
 
+export interface PartToSign {
+  partNumber: number;
+  /** Bytes the part must have */
+  size: number;
+}
+
 export interface UploadedPart {
   partNumber: number;
   etag: string;
@@ -61,11 +67,15 @@ export abstract class StorageService {
     contentType: string,
   ): Promise<{ uploadId: string }>;
 
-  /** Presigned PUT URLs for the given parts of a multipart upload. */
+  /**
+   * Presigned PUT URLs for the given parts of a multipart upload. The
+   * signature covers `Content-Length`, so the storage refuses a part whose
+   * body has another size.
+   */
   abstract signUploadParts(
     key: string,
     uploadId: string,
-    partNumbers: number[],
+    parts: PartToSign[],
     ttl: number,
   ): Promise<SignedPart[]>;
 

@@ -15,6 +15,7 @@ import {
 import { GetMeetingQuery } from '../../meetings/queries/get-meeting.query.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type {
+  PartToSign,
   SignedPart,
   StorageService,
 } from '../../storage/storage.service.js';
@@ -83,7 +84,7 @@ describe('StartRecordingUploadHandler', () => {
       (
         key: string,
         uploadId: string,
-        partNumbers: number[],
+        parts: PartToSign[],
         ttl: number,
       ) => Promise<SignedPart[]>
     >();
@@ -115,16 +116,14 @@ describe('StartRecordingUploadHandler', () => {
     );
     execute.mockReset().mockResolvedValue({ id: MEETING, ownerId: OWNER });
     createMultipartUpload.mockReset().mockResolvedValue({ uploadId: 'up-1' });
-    signUploadParts
-      .mockReset()
-      .mockImplementation((_key, _uploadId, partNumbers) =>
-        Promise.resolve(
-          partNumbers.map((partNumber) => ({
-            partNumber,
-            url: `https://storage/part-${partNumber}`,
-          })),
-        ),
-      );
+    signUploadParts.mockReset().mockImplementation((_key, _uploadId, parts) =>
+      Promise.resolve(
+        parts.map(({ partNumber }) => ({
+          partNumber,
+          url: `https://storage/part-${partNumber}`,
+        })),
+      ),
+    );
     abortMultipartUpload.mockReset().mockResolvedValue();
     get.mockReset().mockReturnValue(LIMIT);
   });
@@ -156,7 +155,11 @@ describe('StartRecordingUploadHandler', () => {
     expect(signUploadParts).toHaveBeenCalledWith(
       data.storageKey,
       'up-1',
-      [1, 2, 3],
+      [
+        { partNumber: 1, size: 10 * MiB },
+        { partNumber: 2, size: 10 * MiB },
+        { partNumber: 3, size: 5 * MiB },
+      ],
       UPLOAD_URL_TTL_SECONDS,
     );
     expect(result).toEqual({

@@ -21,6 +21,7 @@ import { contentDisposition } from './content-disposition.js';
 import {
   MultipartUploadRejectedError,
   type MultipartUploadInfo,
+  type PartToSign,
   type SignDownloadOptions,
   type SignedPart,
   StorageService,
@@ -83,12 +84,12 @@ export class S3StorageService extends StorageService {
   signUploadParts(
     key: string,
     uploadId: string,
-    partNumbers: number[],
+    parts: PartToSign[],
     ttl: number,
   ): Promise<SignedPart[]> {
     return this.call('sign upload parts', () =>
       Promise.all(
-        partNumbers.map(async (partNumber) => ({
+        parts.map(async ({ partNumber, size }) => ({
           partNumber,
           url: await getSignedUrl(
             this.s3,
@@ -97,6 +98,8 @@ export class S3StorageService extends StorageService {
               Key: key,
               UploadId: uploadId,
               PartNumber: partNumber,
+              // Signed: a body of another size gets 403
+              ContentLength: size,
             }),
             { expiresIn: ttl },
           ),

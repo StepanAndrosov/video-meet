@@ -1,4 +1,4 @@
-import { checkFileType, partLayout } from './recording-file.js';
+import { checkFileType, partLayout, partSizes } from './recording-file.js';
 
 const MiB = 1024 * 1024;
 
@@ -68,5 +68,23 @@ describe('partLayout', () => {
 
     expect(partCount).toBeLessThanOrEqual(10_000);
     expect(partSize * partCount).toBeGreaterThanOrEqual(200 * 1024 * MiB);
+  });
+});
+
+describe('partSizes', () => {
+  it('gives every part its size, the rest to the last one', () => {
+    expect(partSizes(21 * MiB + 5)).toEqual([
+      { partNumber: 1, size: 10 * MiB },
+      { partNumber: 2, size: 10 * MiB },
+      { partNumber: 3, size: MiB + 5 },
+    ]);
+  });
+
+  it('gives a whole last part when the size divides evenly', () => {
+    expect(partSizes(20 * MiB).map((p) => p.size)).toEqual([
+      10 * MiB,
+      10 * MiB,
+    ]);
+    expect(partSizes(1)).toEqual([{ partNumber: 1, size: 1 }]);
   });
 });
