@@ -19,6 +19,7 @@ model User {
 
   ownedMeetings Meeting[]
   meetings      MeetingParticipant[]
+  recordings    MeetingRecording[]
 
   @@map("users")
 }
@@ -30,6 +31,7 @@ model Meeting {
   ownerId      String               @map("owner_id") @db.Uuid
   owner        User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   participants MeetingParticipant[]
+  recording    MeetingRecording?
   createdAt    DateTime             @default(now()) @map("created_at")
   updatedAt    DateTime             @updatedAt @map("updated_at")
 
@@ -47,4 +49,42 @@ model MeetingParticipant {
   @@id([meetingId, userId])
   @@index([userId])
   @@map("meeting_participants")
+}
+
+enum RecordingStatus {
+  uploading
+  uploaded
+  processing
+  ready
+  failed
+
+  @@map("recording_status")
+}
+
+/// The audio or video recording of a meeting, at most one per meeting.
+/// The file itself is in the S3 bucket under `storageKey`.
+model MeetingRecording {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  meetingId    String          @unique @map("meeting_id") @db.Uuid
+  meeting      Meeting         @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  uploadedById String          @map("uploaded_by_id") @db.Uuid
+  uploadedBy   User            @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  /// Original file name, shown to users and used in Content-Disposition
+  fileName     String          @map("file_name")
+  mimeType     String          @map("mime_type")
+  /// Size in bytes, as declared when the upload started
+  size         BigInt
+  /// Object key in the bucket: meetings/<meetingId>/<recordingId>
+  storageKey   String          @unique @map("storage_key")
+  /// Multipart upload id while the status is `uploading`, then null
+  uploadId     String?         @map("upload_id")
+  status       RecordingStatus @default(uploading)
+  /// Why processing failed, when the status is `failed`
+  error        String?
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  @@index([uploadedById])
+  @@index([status, createdAt])
+  @@map("meeting_recordings")
 }
