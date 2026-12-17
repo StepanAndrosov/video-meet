@@ -92,7 +92,7 @@ export class CompleteRecordingUploadHandler implements ICommandHandler<CompleteR
   }
 
   private async completeInStorage(
-    { storageKey, uploadId }: MeetingRecording,
+    { storageKey, uploadId, size }: MeetingRecording,
     parts: UploadedPart[],
   ): Promise<void> {
     try {
@@ -102,6 +102,12 @@ export class CompleteRecordingUploadHandler implements ICommandHandler<CompleteR
         throw error;
       }
       if (error.reason === 'no-such-upload') {
+        // A retry after a complete whose later step failed (HEAD, database):
+        // the storage already joined the parts, so the file is there.
+        const stored = await this.storage.headObject(storageKey);
+        if (stored?.size === Number(size)) {
+          return;
+        }
         throw new ConflictException(
           'The upload no longer exists; delete the recording and start again',
         );

@@ -561,6 +561,31 @@ describe('Recordings (e2e)', () => {
       ]).expect(404);
     });
 
+    it('finishes a complete retried after the storage joined the parts', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const started = await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: FILE_CONTENT.length,
+      }).expect(201);
+      const body = started.body as StartBody;
+      const parts = await putParts(body, FILE_CONTENT);
+      // The first complete joined the parts, then failed before the database
+      const row = await prisma.meetingRecording.findUniqueOrThrow({
+        where: { meetingId },
+      });
+      await storage.completeMultipartUpload(
+        row.storageKey,
+        row.uploadId!,
+        parts,
+      );
+
+      const res = await completeUpload(owner, meetingId, parts).expect(200);
+
+      expect(recordingOf(res)).toMatchObject({ status: 'uploaded' });
+    });
+
     it('returns 409 when completing twice', async () => {
       const owner = await registerUser();
       const meetingId = await createdMeeting(owner);

@@ -165,12 +165,27 @@ describe('CompleteRecordingUploadHandler', () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('returns 409 when the upload no longer exists in the storage', async () => {
+  it('returns 409 when the upload and its file are gone from the storage', async () => {
+    completeMultipartUpload.mockRejectedValue(
+      new MultipartUploadRejectedError('no-such-upload'),
+    );
+    headObject.mockResolvedValue(null);
+
+    await expect(complete()).rejects.toBeInstanceOf(ConflictException);
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+
+  it('finishes a retry when the storage already joined the parts', async () => {
     completeMultipartUpload.mockRejectedValue(
       new MultipartUploadRejectedError('no-such-upload'),
     );
 
-    await expect(complete()).rejects.toBeInstanceOf(ConflictException);
+    await expect(complete()).resolves.toEqual(RESPONSE);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'recording-id', status: 'uploading' },
+      data: { status: 'uploaded', uploadId: null },
+    });
   });
 
   it('returns 400 and drops the file and the row when the size differs', async () => {
