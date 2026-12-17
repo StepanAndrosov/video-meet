@@ -15,16 +15,16 @@
 
 ## 2. Phases
 
-| #   | Phase                                      | Covers                                  | Depends on | Status | Milestone                                                      |
-| --- | ------------------------------------------ | --------------------------------------- | ---------- | ------ | -------------------------------------------------------------- |
-| 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | Todo   | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
-| 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Todo   | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
-| 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Todo   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
-| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
-| 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
-| 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
-| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
-| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
+| #   | Phase                                      | Covers                                  | Depends on | Status      | Milestone                                                      |
+| --- | ------------------------------------------ | --------------------------------------- | ---------- | ----------- | -------------------------------------------------------------- |
+| 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | In progress | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
+| 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Todo        | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
+| 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Todo        | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
+| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo        | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
+| 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo        | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
+| 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo        | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
+| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo        | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
+| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo        | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
 
 Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7`; `{2, 4, 6} → 8`.
 Параллельно: 1 и 3; затем 2 и 5; затем 4 и 6; затем 7 и 8.
@@ -44,7 +44,7 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - #6 StorageModule: подписанные ссылки и проверка multipart
   - #7 GET /meetings/:id/recording в модуле recordings
 - **Scope:**
-  - Infra: сервис `minio` в `docker-compose.yml` + одноразовый init-контейнер, который создаёт бакет, закрывает публичный доступ, задаёт CORS на `WEB_ORIGIN` (`PUT`, заголовок `ETag` в expose) и lifecycle-правило для незавершённых multipart-загрузок. Корневые скрипты `db:up`/`db:down` поднимают и MinIO (или отдельные `storage:*` — решить в фазе).
+  - Infra: сервис `minio` в `docker-compose.yml` + одноразовый init-контейнер, который создаёт бакет, закрывает публичный доступ, задаёт CORS на `WEB_ORIGIN` (`PUT`, заголовок `ETag` в expose) и lifecycle-правило для незавершённых multipart-загрузок. Корневые скрипты `db:up`/`db:down` поднимают и MinIO (решено: отдельных `storage:up` нет, добавлен только `storage:logs`). Образ — `pgsty/minio` с закреплённым релизом (официальные образы MinIO больше не публикуются), init — `amazon/aws-cli` через S3 API.
   - API: `StorageModule` на `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` за собственным интерфейсом `StorageService` (для MinIO — `forcePathStyle: true`): подпись `GET` с `Content-Disposition` и presigned multipart (`CreateMultipartUpload`, подпись `UploadPart`, `Complete`/`Abort`). Недоступность хранилища → `503`.
   - API: модуль `recordings` (CQRS), `GetRecordingQuery` + `GET /meetings/:id/recording`; доступ через `GetMeetingQuery` на `QueryBus` (`404` для чужих). Ответ без записи — `200 { recording: null }` (отличает «нет записи» от «нет доступа»), зафиксировать в README.
   - Data: модель `MeetingRecording` (уникальный `meetingId`, `onDelete: Cascade`), enum `RecordingStatus`, миграция.
