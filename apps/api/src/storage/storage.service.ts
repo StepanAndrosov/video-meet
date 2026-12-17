@@ -79,7 +79,11 @@ export abstract class StorageService {
   /** Drops the uploaded parts. An upload that no longer exists is not an error. */
   abstract abortMultipartUpload(key: string, uploadId: string): Promise<void>;
 
-  /** Unfinished multipart uploads whose key starts with `prefix`. */
+  /**
+   * Unfinished multipart uploads whose key starts with `prefix`. MinIO matches
+   * only a whole key or the empty prefix (all uploads), not a folder such as
+   * `meetings/<id>/`.
+   */
   abstract listMultipartUploads(prefix: string): Promise<MultipartUploadInfo[]>;
 
   /** Size and type of an object, or `null` when there is no such object. */

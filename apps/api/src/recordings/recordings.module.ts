@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { CompleteRecordingUploadHandler } from './commands/complete-recording-upload.handler.js';
+import { DeleteRecordingHandler } from './commands/delete-recording.handler.js';
 import { StartRecordingUploadHandler } from './commands/start-recording-upload.handler.js';
 import { GetRecordingHandler } from './queries/get-recording.handler.js';
 import { RecordingsController } from './recordings.controller.js';
@@ -13,6 +14,7 @@ import { RecordingsController } from './recordings.controller.js';
     GetRecordingHandler,
     StartRecordingUploadHandler,
     CompleteRecordingUploadHandler,
+    DeleteRecordingHandler,
   ],
 })
 export class RecordingsModule {}

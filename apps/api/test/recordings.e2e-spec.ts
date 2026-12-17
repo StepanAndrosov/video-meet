@@ -359,6 +359,75 @@ describe('Recordings (e2e)', () => {
       ).toBeNull();
     });
 
+    const deleteRecording = (user: TestUser, meetingId: string) =>
+      server().delete(`/meetings/${meetingId}/recording`).set(auth(user));
+
+    it('cancels an upload and leaves nothing in the bucket', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const file = Buffer.alloc(11 * MiB, 1);
+      const started = await startUpload(owner, meetingId, {
+        fileName: FILE_NAME,
+        mimeType: 'video/mp4',
+        size: file.length,
+      }).expect(201);
+      const body = started.body as StartBody;
+      // Only the first part arrives before the owner cancels
+      const [first] = body.upload.parts;
+      const put = await fetch(first.url, {
+        method: 'PUT',
+        body: new Uint8Array(file.subarray(0, body.upload.partSize)),
+      });
+      expect(put.status).toBe(200);
+      // MinIO lists multipart uploads by the whole key, not by a folder
+      const key = `meetings/${meetingId}/${body.recording.id}`;
+      expect(await storage.listMultipartUploads(key)).toHaveLength(1);
+
+      await deleteRecording(owner, meetingId).expect(204);
+
+      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+      expect(await storage.listMultipartUploads(key)).toEqual([]);
+      expect(await storage.headObject(key)).toBeNull();
+    });
+
+    it('deletes an uploaded recording with its file', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const stored = await storedRecording(meetingId, owner);
+
+      await deleteRecording(owner, meetingId).expect(204);
+
+      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+      expect(await storage.headObject(stored.storageKey)).toBeNull();
+      // The meeting can get a new recording
+      await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: 1,
+      }).expect(201);
+    });
+
+    it('lets only the owner delete', async () => {
+      const owner = await registerUser();
+      const participant = await registerUser();
+      const stranger = await registerUser();
+      const meetingId = await createdMeeting(owner, [participant]);
+      const stored = await storedRecording(meetingId, owner);
+
+      await deleteRecording(participant, meetingId).expect(403);
+      await deleteRecording(stranger, meetingId).expect(404);
+      await server().delete(`/meetings/${meetingId}/recording`).expect(401);
+
+      expect(await storage.headObject(stored.storageKey)).not.toBeNull();
+    });
+
+    it('returns 404 when there is no recording to delete', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      await deleteRecording(owner, meetingId).expect(404);
+    });
+
     it('returns 409 when completing twice', async () => {
       const owner = await registerUser();
       const meetingId = await createdMeeting(owner);

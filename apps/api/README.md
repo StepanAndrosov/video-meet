@@ -51,6 +51,7 @@ Needs `Authorization: Bearer <accessToken>`, otherwise `401`. Every route answer
 | `GET /meetings/:id/recording`           |                                     | `200 { recording }`         |                                                                                                |
 | `POST /meetings/:id/recording`          | `{ fileName, mimeType, size }`      | `201 { recording, upload }` | `400` invalid body, type or size; `403` not the owner; `409` recording exists                  |
 | `POST /meetings/:id/recording/complete` | `{ parts: [{ partNumber, etag }] }` | `200 { recording }`         | `400` parts or size do not match; `403` not the owner; `404` no recording; `409` not uploading |
+| `DELETE /meetings/:id/recording`        |                                     | `204`                       | `403` not the owner; `404` no recording                                                        |
 
 `recording` is `null` when the meeting has no recording, so "no recording" (`200`) differs from "no access" (`404`). Otherwise it is `{ id, meetingId, uploadedById, fileName, mimeType, size, status, error, createdAt, updatedAt, playbackUrl, downloadUrl, urlsExpireAt }`: `status` is `uploading`, `uploaded`, `processing`, `ready` or `failed` (`error` holds the reason); `size` is in bytes. `playbackUrl` (`Content-Disposition: inline`) and `downloadUrl` (`attachment`, original file name) are presigned URLs of the private bucket that expire at `urlsExpireAt` (`RECORDING_URL_TTL_SECONDS`); request the route again for fresh ones. Both are `null` while the status is `uploading`. The owner and the participants of the meeting may read it.
 
@@ -60,16 +61,18 @@ Uploading: the file goes from the client straight to the bucket, never through t
 2. `PUT` each part's bytes to its `url` and keep the `ETag` response header (the bucket's CORS exposes it).
 3. `POST /meetings/:id/recording/complete` with every part and its `ETag`. The API completes the multipart upload, checks the object's size against the declared one and answers like `GET` with the status `uploaded`. When the storage rejects the parts (`400`) the upload stays open and complete can be sent again; when the size differs (`400`) the file and the recording are dropped, so the upload starts over; when the upload no longer exists in the storage (`409`), delete the recording and start again.
 
+`DELETE /meetings/:id/recording` cancels an upload in progress (aborts the multipart upload, dropping the uploaded parts) or deletes the recording and its file; the meeting can then get a new one. The file is deleted before the row: when the storage is unavailable (`503`) the recording stays and the request can be repeated.
+
 ## Architecture
 
 Modules (`auth`, `users`, `meetings`, `recordings`) follow CQRS with `@nestjs/cqrs`: controllers send commands (writes, actions) and queries (reads) to `CommandBus` / `QueryBus`, and one handler per command or query does the work. Modules talk to each other only through these buses. Conventions: `AGENTS.md`, section CQRS.
 
-| Module       | Commands                                          | Queries                        |
-| ------------ | ------------------------------------------------- | ------------------------------ |
-| `auth`       | `Register`, `Login`                               |                                |
-| `users`      | `CreateUser`                                      | `GetUserByLogin`, `UsersExist` |
-| `meetings`   | `CreateMeeting`                                   | `GetMeetings`, `GetMeeting`    |
-| `recordings` | `StartRecordingUpload`, `CompleteRecordingUpload` | `GetRecording`                 |
+| Module       | Commands                                                             | Queries                        |
+| ------------ | -------------------------------------------------------------------- | ------------------------------ |
+| `auth`       | `Register`, `Login`                                                  |                                |
+| `users`      | `CreateUser`                                                         | `GetUserByLogin`, `UsersExist` |
+| `meetings`   | `CreateMeeting`                                                      | `GetMeetings`, `GetMeeting`    |
+| `recordings` | `StartRecordingUpload`, `CompleteRecordingUpload`, `DeleteRecording` | `GetRecording`                 |
 
 `storage` is not a CQRS module: `StorageModule` exports `StorageService`, the S3 bucket (MinIO locally, `@aws-sdk/client-s3`), which handlers of other modules inject.
 

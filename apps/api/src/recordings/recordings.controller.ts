@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -13,6 +14,7 @@ import type { JwtPayload } from '../auth/auth.schemas.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CompleteRecordingUploadCommand } from './commands/complete-recording-upload.command.js';
+import { DeleteRecordingCommand } from './commands/delete-recording.command.js';
 import { StartRecordingUploadCommand } from './commands/start-recording-upload.command.js';
 import { GetRecordingQuery } from './queries/get-recording.query.js';
 import {
@@ -69,6 +71,18 @@ export class RecordingsController {
   ): Promise<GetRecordingResponse> {
     return this.commandBus.execute(
       new CompleteRecordingUploadCommand(meetingId, user.sub, parts),
+    );
+  }
+
+  /** Cancels an upload in progress or deletes the recording and its file. */
+  @Delete()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', { schema: recordingMeetingIdSchema }) meetingId: string,
+  ): Promise<void> {
+    return this.commandBus.execute(
+      new DeleteRecordingCommand(meetingId, user.sub),
     );
   }
 }
