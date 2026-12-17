@@ -20,6 +20,23 @@ export type StartRecordingUploadDto = z.infer<
   typeof startRecordingUploadSchema
 >;
 
+export const completeRecordingUploadSchema = z.object({
+  // Every part of the upload with the ETag the storage answered its PUT with
+  parts: z
+    .array(
+      z.object({
+        partNumber: z.number().int().min(1).max(10_000),
+        etag: z.string().trim().min(1).max(200),
+      }),
+    )
+    .min(1)
+    .max(10_000),
+});
+
+export type CompleteRecordingUploadDto = z.infer<
+  typeof completeRecordingUploadSchema
+>;
+
 export type RecordingStatusValue =
   'uploading' | 'uploaded' | 'processing' | 'ready' | 'failed';
 

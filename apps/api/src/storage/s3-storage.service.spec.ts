@@ -3,9 +3,11 @@ import {
   NotFound,
   S3Client,
   type S3ClientConfig,
+  S3ServiceException,
 } from '@aws-sdk/client-s3';
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { S3StorageService } from './s3-storage.service.js';
+import { MultipartUploadRejectedError } from './storage.service.js';
 
 const KEY = 'meetings/m-1/r-1';
 
@@ -111,6 +113,34 @@ describe('S3StorageService', () => {
         stubbed.abortMultipartUpload(KEY, 'upload-1'),
       ).resolves.toBeUndefined();
     });
+
+    it.each([
+      ['InvalidPart', 'invalid-parts'],
+      ['InvalidPartOrder', 'invalid-parts'],
+      ['EntityTooSmall', 'invalid-parts'],
+      ['NoSuchUpload', 'no-such-upload'],
+    ])(
+      'rejects completing with %s as %s, not as a 503',
+      async (name, reason) => {
+        send.mockRejectedValue(
+          new S3ServiceException({
+            name,
+            message: name,
+            $fault: 'client',
+            $metadata: {},
+          }),
+        );
+
+        const completing = stubbed.completeMultipartUpload(KEY, 'u-1', [
+          { partNumber: 1, etag: '"etag"' },
+        ]);
+
+        await expect(completing).rejects.toBeInstanceOf(
+          MultipartUploadRejectedError,
+        );
+        await expect(completing).rejects.toMatchObject({ reason });
+      },
+    );
 
     it('lists unfinished uploads across pages', async () => {
       send

@@ -1,11 +1,23 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { JwtPayload } from '../auth/auth.schemas.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { CompleteRecordingUploadCommand } from './commands/complete-recording-upload.command.js';
 import { StartRecordingUploadCommand } from './commands/start-recording-upload.command.js';
 import { GetRecordingQuery } from './queries/get-recording.query.js';
 import {
+  type CompleteRecordingUploadDto,
+  completeRecordingUploadSchema,
   type GetRecordingResponse,
   recordingMeetingIdSchema,
   type StartRecordingUploadDto,
@@ -44,6 +56,19 @@ export class RecordingsController {
         mimeType,
         size,
       ),
+    );
+  }
+
+  @Post('complete')
+  @HttpCode(HttpStatus.OK)
+  completeUpload(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', { schema: recordingMeetingIdSchema }) meetingId: string,
+    @Body({ schema: completeRecordingUploadSchema })
+    { parts }: CompleteRecordingUploadDto,
+  ): Promise<GetRecordingResponse> {
+    return this.commandBus.execute(
+      new CompleteRecordingUploadCommand(meetingId, user.sub, parts),
     );
   }
 }
