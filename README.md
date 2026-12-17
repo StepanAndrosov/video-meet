@@ -15,7 +15,7 @@ Infrastructure (`docker-compose.yml`):
 | `minio`      | `pgsty/minio:RELEASE.2026-08-04T00-00-00Z` | 9000 (S3), 9001 (admin) | `minio-data`    |
 | `minio-init` | `amazon/aws-cli:2.44.2`                    | —                       | —               |
 
-`minio` is the S3-compatible storage for meeting recordings (the upstream MinIO images are no longer published; this is a community build of the last release). `minio-init` runs once on every `db:up`: it creates the bucket, keeps it private, sets its CORS rule (`PUT`/`GET`/`HEAD` from `WEB_ORIGIN`, `ETag` exposed for browser uploads) and a lifecycle rule that aborts unfinished multipart uploads, then exits.
+`minio` is the S3-compatible storage for meeting recordings (the upstream MinIO images are no longer published; this is a community build of the last release). `minio-init` runs once on every `db:up` (which waits for it): it creates the bucket and keeps it private, then exits. It also tries to set the bucket's CORS and lifecycle rules through the S3 API; MinIO implements neither, so the `minio` service covers them: `MINIO_API_CORS_ALLOW_ORIGIN` lets `WEB_ORIGIN` upload parts from the browser (`ETag` is exposed) and `MINIO_API_STALE_UPLOADS_EXPIRY` drops unfinished multipart uploads after 24 h.
 
 ## Getting started
 
@@ -38,7 +38,7 @@ npm run dev:api      # only api
 - `npm run typecheck` — TypeScript check in all apps
 - `npm test` — unit tests in all apps (only the API has tests; its e2e suite is `npm run test:e2e -w @video-meet/api`, see `apps/api/README.md`)
 - `npm run format` / `npm run format:check` — Prettier for the whole repo
-- `npm run db:up` / `npm run db:down` — start (and wait until healthy) / stop all services: Postgres, MinIO and the bucket setup; `db:down` keeps the data, `docker compose down -v` deletes it
+- `npm run db:up` / `npm run db:down` — start all services (Postgres, MinIO) and wait until they are healthy and the bucket is set up / stop them; `db:down` keeps the data, `docker compose down -v` deletes it
 - `npm run db:logs` / `npm run storage:logs` — tail logs of Postgres / MinIO and the bucket setup
 - `npm run db:migrate` — `prisma migrate dev` in the API: apply migrations, create a new one after a schema change
 

@@ -30,7 +30,12 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-video_meet}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-video_meet_secret}
-      # Parts of multipart uploads nobody completed are removed after a day
+      # MinIO has no per-bucket CORS (PutBucketCors is not implemented): the
+      # browser's PUTs of upload parts are allowed here, for the whole server.
+      # Its CORS responses expose ETag, which the browser needs from each part.
+      MINIO_API_CORS_ALLOW_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      # Nor lifecycle rules for multipart uploads: parts of uploads nobody
+      # completed are removed after a day by this setting instead.
       MINIO_API_STALE_UPLOADS_EXPIRY: 24h
     ports:
       - '${MINIO_PORT:-9000}:9000'
@@ -45,6 +50,8 @@ services:
 
   # One-off: creates the bucket and sets its CORS and lifecycle rules through
   # the S3 API, so it works with any S3-compatible storage. Safe to rerun.
+  # MinIO rejects both rules (see the minio service, which covers them) and
+  # the script goes on with a notice.
   minio-init:
     image: amazon/aws-cli:2.44.2
     container_name: video-meet-minio-init
@@ -76,7 +83,7 @@ services:
             \"ExposeHeaders\": [\"ETag\"],
             \"MaxAgeSeconds\": 3600
           }]
-        }" || echo "warning: bucket CORS is not supported by this storage"
+        }" 2>/dev/null || echo "notice: no bucket CORS support, the storage server config applies"
         # A safety net only: abandoned uploads are cleaned up by the API
         s3api put-bucket-lifecycle-configuration --bucket "$$BUCKET" \
           --lifecycle-configuration '{
@@ -86,7 +93,7 @@ services:
               "Filter": {},
               "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
             }]
-          }' || echo "warning: bucket lifecycle rules are not supported by this storage"
+          }' 2>/dev/null || echo "notice: no lifecycle rule support, the storage server config applies"
         echo "bucket $$BUCKET is ready"
 
 volumes:
