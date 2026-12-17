@@ -8,6 +8,20 @@ const envSchema = z.object({
     .string()
     .regex(/^\d+(\s?(ms|s|m|h|d|w|y))?$/)
     .default('1h'),
+
+  // S3-compatible storage (MinIO locally) for meeting recordings
+  STORAGE_ENDPOINT: z.url(),
+  STORAGE_REGION: z.string().min(1).default('us-east-1'),
+  STORAGE_BUCKET: z.string().min(3),
+  STORAGE_ACCESS_KEY: z.string().min(1),
+  STORAGE_SECRET_KEY: z.string().min(1),
+  // Lifetime of presigned recording URLs; FR-15 allows at most 15 minutes
+  RECORDING_URL_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(900)
+    .default(900),
 });
 
 export type Env = z.infer<typeof envSchema>;
