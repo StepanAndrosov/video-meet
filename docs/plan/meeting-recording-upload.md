@@ -15,16 +15,16 @@
 
 ## 2. Phases
 
-| #   | Phase                                      | Covers                                  | Depends on | Status      | Milestone                                                      |
-| --- | ------------------------------------------ | --------------------------------------- | ---------- | ----------- | -------------------------------------------------------------- |
-| 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | In progress | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
-| 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Todo        | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
-| 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Todo        | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
-| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo        | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
-| 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo        | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
-| 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo        | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
-| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo        | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
-| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo        | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
+| #   | Phase                                      | Covers                                  | Depends on | Status | Milestone                                                      |
+| --- | ------------------------------------------ | --------------------------------------- | ---------- | ------ | -------------------------------------------------------------- |
+| 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | Done   | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
+| 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Todo   | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
+| 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Todo   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
+| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
+| 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
+| 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
+| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
+| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
 
 Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7`; `{2, 4, 6} → 8`.
 Параллельно: 1 и 3; затем 2 и 5; затем 4 и 6; затем 7 и 8.
@@ -56,11 +56,11 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - E2E `test/recordings.e2e-spec.ts`: запись создаётся напрямую через Prisma + объект кладётся в бакет; владелец и участник получают `200` и рабочую ссылку (скачивание по ней возвращает файл с исходным именем); чужой — `404`; без токена — `401`; невалидный id — `400`.
   - Вручную: `docker compose up`, бакет создан, анонимный доступ к объекту запрещён; ссылка с TTL 60 с перестаёт работать (AC-14).
 - **Done when:**
-  - [ ] MinIO и бакет поднимаются одной командой, CORS и lifecycle заданы.
-  - [ ] Миграция применяется, клиент Prisma перегенерирован.
-  - [ ] `GET /meetings/:id/recording` отвечает по правилам доступа; ссылки истекают через `RECORDING_URL_TTL_SECONDS`.
-  - [ ] Хендлеры зависят от интерфейса `StorageService`, а не от AWS SDK.
-  - [ ] `npm run lint`, `npm test`, `npm run test:e2e -w @video-meet/api` проходят; документация обновлена.
+  - [x] MinIO и бакет поднимаются одной командой, CORS и lifecycle заданы.
+  - [x] Миграция применяется, клиент Prisma перегенерирован.
+  - [x] `GET /meetings/:id/recording` отвечает по правилам доступа; ссылки истекают через `RECORDING_URL_TTL_SECONDS`.
+  - [x] Хендлеры зависят от интерфейса `StorageService`, а не от AWS SDK.
+  - [x] `npm run lint`, `npm test`, `npm run test:e2e -w @video-meet/api` проходят; документация обновлена.
 
 ### Phase 2: API загрузки и удаления записи
 
@@ -267,6 +267,6 @@ Deferred: часть FR-11 / AC-12 «удаление встречи удаля�
 - [x] Ответ `GET …/recording` без записи — решено: `{ recording: null }`, чтобы отличать «нет записи» от «нет доступа».
 - [x] Поле `recording` в `GET /meetings/:id` — решено: не добавлять, запись читается отдельным запросом.
 - [x] Планировщик очистки брошенных загрузок (фаза 8) — решено: повторяемая задача BullMQ, не `@nestjs/schedule`; фаза 8 зависит от фазы 4.
-- [ ] E2E начинают требовать MinIO (фаза 1) и Redis (фаза 4) — обновить таблицу «Needs» в `apps/api/AGENTS.md`; `npm test` (pre-commit) должен оставаться без внешних сервисов.
+- [ ] E2E начинают требовать MinIO (фаза 1, таблица «Needs» обновлена) и Redis (фаза 4) — обновить таблицу «Needs» в `apps/api/AGENTS.md`; `npm test` (pre-commit) должен оставаться без внешних сервисов.
 - [ ] В web нет тест-раннера — логика multipart (разбиение, повтор частей) проверяется только Playwright; при желании добавить Vitest в web отдельной задачей.
 - [ ] Сколько хранить записи и квоты на пользователя — не блокируют фазы, по умолчанию бессрочно и без квот (PRD).
