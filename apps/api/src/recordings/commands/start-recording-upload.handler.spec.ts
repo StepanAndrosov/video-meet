@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -142,6 +143,7 @@ describe('StartRecordingUploadHandler', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('creates the recording, the multipart upload and the part URLs', async () => {
@@ -303,6 +305,19 @@ describe('StartRecordingUploadHandler', () => {
       expect.stringMatching(/^meetings\//),
       'up-1',
     );
+  });
+
+  it('keeps the 409 of a lost race when the abort fails too', async () => {
+    create.mockRejectedValue(uniqueViolation());
+    abortMultipartUpload.mockRejectedValue(
+      new ServiceUnavailableException('File storage is unavailable'),
+    );
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    await expect(handler.execute(command())).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(abortMultipartUpload).toHaveBeenCalled();
   });
 
   it('returns 503 when the storage fails, without a recording', async () => {

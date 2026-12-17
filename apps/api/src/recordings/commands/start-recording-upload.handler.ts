@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   Inject,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
@@ -34,6 +35,8 @@ const RECORDING_EXISTS = 'The meeting already has a recording';
 
 @CommandHandler(StartRecordingUploadCommand)
 export class StartRecordingUploadHandler implements ICommandHandler<StartRecordingUploadCommand> {
+  private readonly logger = new Logger(StartRecordingUploadHandler.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly queryBus: QueryBus,
@@ -115,8 +118,15 @@ export class StartRecordingUploadHandler implements ICommandHandler<StartRecordi
         },
       });
     } catch (error) {
-      // Leave no unfinished upload behind
-      await this.storage.abortMultipartUpload(storageKey, uploadId);
+      // Leave no unfinished upload behind; the bucket's lifecycle rule and the
+      // cleanup drop it if this fails too. The error of the start wins.
+      try {
+        await this.storage.abortMultipartUpload(storageKey, uploadId);
+      } catch {
+        this.logger.warn(
+          `Could not abort the multipart upload of ${storageKey} after a failed start`,
+        );
+      }
       // Another upload started for the meeting since the check above
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
