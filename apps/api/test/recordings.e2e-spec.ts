@@ -428,6 +428,23 @@ describe('Recordings (e2e)', () => {
       await deleteRecording(owner, meetingId).expect(404);
     });
 
+    it('allows 10 starts an hour per user, then answers 429', async () => {
+      const owner = await registerUser();
+      const other = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const otherMeetingId = await createdMeeting(other);
+      const file = { fileName: 'call.mp3', mimeType: 'audio/mpeg', size: 1 };
+
+      for (let i = 0; i < 10; i++) {
+        await startUpload(owner, meetingId, file).expect(201);
+        await deleteRecording(owner, meetingId).expect(204);
+      }
+
+      await startUpload(owner, meetingId, file).expect(429);
+      // The limit is the user's, not the address's
+      await startUpload(other, otherMeetingId, file).expect(201);
+    });
+
     it('returns 409 when completing twice', async () => {
       const owner = await registerUser();
       const meetingId = await createdMeeting(owner);
