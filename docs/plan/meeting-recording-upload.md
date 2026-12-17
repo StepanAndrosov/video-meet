@@ -11,7 +11,7 @@
 
 Первая фаза закладывает фундамент и снимает главный риск: MinIO, модуль хранилища, модель `MeetingRecording` и чтение записи с подписанными ссылками. Затем параллельно идут API загрузки и web-страница встречи (она от записей не зависит). Обработка (BullMQ), UI просмотра и UI загрузки опираются на них. Should-требования (повтор обработки, замена, очистка брошенных загрузок) идут последними.
 
-Решения, принятые при планировании: обработка — `@nestjs/bullmq` + Redis; загрузка — напрямую в S3 по подписанным URL (значение по умолчанию из PRD); удаление объекта при удалении встречи отложено, потому что маршрута удаления встречи нет (см. раздел 5).
+Решения, принятые при планировании: обработка — `@nestjs/bullmq` + Redis; загрузка — напрямую в S3 по подписанным URL (значение по умолчанию из PRD); хранилище — `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` за собственным интерфейсом `StorageService`; `GET …/recording` без записи отвечает `{ recording: null }`, запись читается отдельным запросом; очистка брошенных загрузок — повторяемая задача BullMQ; удаление объекта при удалении встречи отложено, потому что маршрута удаления встречи нет (см. раздел 5).
 
 ## 2. Phases
 
@@ -24,9 +24,9 @@
 | 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
 | 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
 | 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
-| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 6       | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
+| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
 
-Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7`; `{2, 6} → 8`.
+Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7`; `{2, 4, 6} → 8`.
 Параллельно: 1 и 3; затем 2 и 5; затем 4 и 6; затем 7 и 8.
 
 ## 3. Phase details
@@ -45,8 +45,8 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - #7 GET /meetings/:id/recording в модуле recordings
 - **Scope:**
   - Infra: сервис `minio` в `docker-compose.yml` + одноразовый init-контейнер, который создаёт бакет, закрывает публичный доступ, задаёт CORS на `WEB_ORIGIN` (`PUT`, заголовок `ETag` в expose) и lifecycle-правило для незавершённых multipart-загрузок. Корневые скрипты `db:up`/`db:down` поднимают и MinIO (или отдельные `storage:*` — решить в фазе).
-  - API: `StorageModule` на `@nestjs/storage` (S3-драйвер): подпись `GET` с `Content-Disposition` и проверка, что пакет умеет presigned multipart (`CreateMultipartUpload`, подпись `UploadPart`, `Complete`/`Abort`). Если не умеет — обёртка над `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` с тем же интерфейсом. Недоступность хранилища → `503`.
-  - API: модуль `recordings` (CQRS), `GetRecordingQuery` + `GET /meetings/:id/recording`; доступ через `GetMeetingQuery` на `QueryBus` (`404` для чужих). Ответ без записи — `404` или `{ recording: null }`, решить в фазе и зафиксировать в README.
+  - API: `StorageModule` на `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` за собственным интерфейсом `StorageService` (для MinIO — `forcePathStyle: true`): подпись `GET` с `Content-Disposition` и presigned multipart (`CreateMultipartUpload`, подпись `UploadPart`, `Complete`/`Abort`). Недоступность хранилища → `503`.
+  - API: модуль `recordings` (CQRS), `GetRecordingQuery` + `GET /meetings/:id/recording`; доступ через `GetMeetingQuery` на `QueryBus` (`404` для чужих). Ответ без записи — `200 { recording: null }` (отличает «нет записи» от «нет доступа»), зафиксировать в README.
   - Data: модель `MeetingRecording` (уникальный `meetingId`, `onDelete: Cascade`), enum `RecordingStatus`, миграция.
   - Config: `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `RECORDING_URL_TTL_SECONDS` в `src/config/env.ts`, `apps/api/.env.example`; MinIO-переменные в корневом `.env.example`.
   - Docs: `README.md` (сервис MinIO, порты, скрипты), `CLAUDE.md`, `apps/api/AGENTS.md` (модуль `recordings`, `storage`, e2e требует MinIO), `apps/api/README.md` (маршрут, env).
@@ -59,7 +59,7 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - [ ] MinIO и бакет поднимаются одной командой, CORS и lifecycle заданы.
   - [ ] Миграция применяется, клиент Prisma перегенерирован.
   - [ ] `GET /meetings/:id/recording` отвечает по правилам доступа; ссылки истекают через `RECORDING_URL_TTL_SECONDS`.
-  - [ ] Решено и записано, хватает ли `@nestjs/storage` для multipart.
+  - [ ] Хендлеры зависят от интерфейса `StorageService`, а не от AWS SDK.
   - [ ] `npm run lint`, `npm test`, `npm run test:e2e -w @video-meet/api` проходят; документация обновлена.
 
 ### Phase 2: API загрузки и удаления записи
@@ -151,7 +151,7 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - #23 UI-ревью и Playwright-проверка блока записи
 - **Scope:**
   - Web: блок «Запись» в `_pages/meeting` (или `entities/recording`, если понадобится в фазе 6 из `features`) — карточка (имя, размер, дата, статус текстом), `<video>`/`<audio>`, фолбэк «Воспроизведение недоступно в этом браузере» + «Скачать», пустые состояния для владельца и участника, skeleton, ошибка с «Повторить», `aria-live` для статуса. Опрос раз в 5–10 с в `uploaded`/`processing`, стоп в `ready`/`failed`. `shared/api/endpoints/recordings.ts` — `getRecording`.
-  - Решить: оставить отдельный `GET …/recording` или добавить поле в `GET /meetings/:id` (открытый вопрос PRD); по умолчанию — отдельный.
+  - Запись читается отдельным запросом `GET …/recording`; `GET /meetings/:id` не меняется.
   - Docs: `apps/web/CLAUDE.md`, `apps/web/README.md`.
 - **Out of scope:** загрузка и удаление (фаза 6).
 - **Verification:** lint, `lint:fsd`, typecheck; UI-ревью; Playwright на записях, созданных через API фаз 1–2 или напрямую в БД: `ready` (видео и аудио), `processing` с переходом в `ready` без перезагрузки, `failed` с причиной, `mov` в Firefox-подобном фолбэке, пустое состояние участника — desktop и 375 px.
@@ -202,14 +202,14 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 
 - **Goal:** записи в `uploading` старше 24 ч исчезают вместе с частичными данными; владелец видит незавершённую загрузку и может начать заново.
 - **Covers:** FR-19; AC-17.
-- **Depends on:** 2, 6
+- **Depends on:** 2, 4, 6
 - **Branch:** `feat/recording-stale-cleanup`
 - **Milestone:** [Загрузка записи встречи · 8. Очистка брошенных загрузок](https://github.com/StepanAndrosov/video-meet/milestone/8)
 - **Issues:**
   - #30 Периодическая очистка брошенных загрузок
   - #31 Web: состояние «Загрузка не завершена»
 - **Scope:**
-  - API: периодическая задача (`@nestjs/schedule`, либо повторяемая задача BullMQ, если фаза 4 уже в `dev`) — abort multipart и удаление строки; порог в env (`RECORDING_STALE_UPLOAD_HOURS`, по умолчанию 24).
+  - API: команда очистки (abort multipart и удаление строки), которую запускает повторяемая задача BullMQ (job scheduler) — выполняется один раз даже при нескольких инстансах API; порог в env (`RECORDING_STALE_UPLOAD_HOURS`, по умолчанию 24).
   - Web: состояние «Загрузка не завершена» для записи в `uploading`, открытой не в той сессии, что загружает, с «Начать заново» (`DELETE` + новая загрузка).
   - Docs: `apps/api/AGENTS.md`, `apps/api/README.md` (задача, env, зависимость).
 - **Verification:** unit на команду очистки (выбирает только старые `uploading`); e2e: запись с `createdAt` в прошлом → после запуска очистки нет строки и multipart (AC-17); Playwright для нового состояния; UI-ревью.
@@ -262,10 +262,11 @@ Deferred: часть FR-11 / AC-12 «удаление встречи удаля�
 
 ## 5. Risks and open questions
 
-- [ ] `@nestjs/storage` может не уметь presigned multipart — блокирует фазу 1 (и 2) — разработчик API / по умолчанию: обёртка над `@aws-sdk/client-s3` + `s3-request-presigner` за тем же интерфейсом, решение фиксируется в фазе 1.
+- [x] Хранилище — решено: `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` за интерфейсом `StorageService`; `@nestjs/storage` не используется.
 - [ ] Удаление объекта при удалении встречи — отложено до маршрута `DELETE /meetings/:id` (решение пользователя); при его появлении обработчик удаления встречи должен удалять объект (например, через команду модуля `recordings` на шине).
-- [ ] Ответ `GET …/recording` без записи: `404` или `{ recording: null }` — блокирует фазы 1 и 5 — разработчик API / по умолчанию `{ recording: null }`, чтобы отличать «нет записи» от «нет доступа».
-- [ ] Поле `recording` в `GET /meetings/:id` — фаза 5 — по умолчанию не добавлять, отдельный запрос.
+- [x] Ответ `GET …/recording` без записи — решено: `{ recording: null }`, чтобы отличать «нет записи» от «нет доступа».
+- [x] Поле `recording` в `GET /meetings/:id` — решено: не добавлять, запись читается отдельным запросом.
+- [x] Планировщик очистки брошенных загрузок (фаза 8) — решено: повторяемая задача BullMQ, не `@nestjs/schedule`; фаза 8 зависит от фазы 4.
 - [ ] E2E начинают требовать MinIO (фаза 1) и Redis (фаза 4) — обновить таблицу «Needs» в `apps/api/AGENTS.md`; `npm test` (pre-commit) должен оставаться без внешних сервисов.
 - [ ] В web нет тест-раннера — логика multipart (разбиение, повтор частей) проверяется только Playwright; при желании добавить Vitest в web отдельной задачей.
 - [ ] Сколько хранить записи и квоты на пользователя — не блокируют фазы, по умолчанию бессрочно и без квот (PRD).
