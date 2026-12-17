@@ -19,13 +19,16 @@
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:up": "docker compose up -d --wait",
+    "db:up": "docker compose up -d --wait && docker compose wait minio-init",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",
-    "db:migrate": "npm run prisma:migrate -w @video-meet/api"
+    "storage:logs": "docker compose logs -f minio minio-init",
+    "db:migrate": "npm run prisma:migrate -w @video-meet/api",
+    "prepare": "husky"
   },
   "devDependencies": {
     "concurrently": "^9.2.0",
+    "husky": "^9.1.7",
     "prettier": "^3.6.0"
   }
 }
