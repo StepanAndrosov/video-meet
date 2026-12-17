@@ -96,7 +96,12 @@ describe('Recordings (e2e)', () => {
       storageKey,
       'video/mp4',
     );
-    const [part] = await storage.signUploadParts(storageKey, uploadId, [1], 60);
+    const [part] = await storage.signUploadParts(
+      storageKey,
+      uploadId,
+      [{ partNumber: 1, size: FILE_CONTENT.length }],
+      60,
+    );
     const put = await fetch(part.url, { method: 'PUT', body: FILE_CONTENT });
     expect(put.status).toBe(200);
     await storage.completeMultipartUpload(storageKey, uploadId, [
@@ -216,6 +221,390 @@ describe('Recordings (e2e)', () => {
       const user = await registerUser();
 
       await getRecording(user, 'not-a-uuid').expect(400);
+    });
+  });
+
+  describe('upload', () => {
+    const MiB = 1024 * 1024;
+
+    interface StartBody {
+      recording: RecordingBody;
+      upload: {
+        partSize: number;
+        parts: { partNumber: number; url: string }[];
+        urlsExpireAt: string;
+      };
+    }
+
+    const startUpload = (
+      user: TestUser,
+      meetingId: string,
+      body: { fileName: string; mimeType: string; size: number },
+    ) =>
+      server()
+        .post(`/meetings/${meetingId}/recording`)
+        .set(auth(user))
+        .send(body);
+
+    const completeUpload = (
+      user: TestUser,
+      meetingId: string,
+      parts: { partNumber: number; etag: string }[],
+    ) =>
+      server()
+        .post(`/meetings/${meetingId}/recording/complete`)
+        .set(auth(user))
+        .send({ parts });
+
+    const deleteRecording = (user: TestUser, meetingId: string) =>
+      server().delete(`/meetings/${meetingId}/recording`).set(auth(user));
+
+    /** PUTs each part of `file` to its URL, as the browser does. */
+    async function putParts(
+      { upload }: StartBody,
+      file: Buffer,
+    ): Promise<{ partNumber: number; etag: string }[]> {
+      return Promise.all(
+        upload.parts.map(async ({ partNumber, url }) => {
+          const start = (partNumber - 1) * upload.partSize;
+          const res = await fetch(url, {
+            method: 'PUT',
+            body: new Uint8Array(file.subarray(start, start + upload.partSize)),
+          });
+          expect(res.status).toBe(200);
+          return { partNumber, etag: res.headers.get('etag') ?? '' };
+        }),
+      );
+    }
+
+    it('uploads a file in parts straight to the bucket', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      // Three parts: 10 MiB, 10 MiB and the rest
+      const file = Buffer.alloc(21 * MiB + 123, 7);
+
+      const started = await startUpload(owner, meetingId, {
+        fileName: FILE_NAME,
+        mimeType: 'video/mp4',
+        size: file.length,
+      }).expect(201);
+      const body = started.body as StartBody;
+      expect(body.recording).toMatchObject({
+        meetingId,
+        uploadedById: owner.id,
+        status: 'uploading',
+        size: file.length,
+      });
+      expect(body.upload.partSize).toBe(10 * MiB);
+      expect(body.upload.parts.map((p) => p.partNumber)).toEqual([1, 2, 3]);
+
+      const parts = await putParts(body, file);
+      const completed = await completeUpload(owner, meetingId, parts).expect(
+        200,
+      );
+
+      const recording = recordingOf(completed);
+      expect(recording).toMatchObject({
+        id: body.recording.id,
+        meetingId,
+        uploadedById: owner.id,
+        fileName: FILE_NAME,
+        mimeType: 'video/mp4',
+        size: file.length,
+        status: 'uploaded',
+      });
+      expect(recordingOf(await getRecording(owner, meetingId))).toMatchObject({
+        status: 'uploaded',
+        size: file.length,
+      });
+      const row = await prisma.meetingRecording.findUniqueOrThrow({
+        where: { meetingId },
+      });
+      expect(row).toMatchObject({
+        uploadedById: owner.id,
+        fileName: FILE_NAME,
+        mimeType: 'video/mp4',
+        size: BigInt(file.length),
+        storageKey: `meetings/${meetingId}/${body.recording.id}`,
+        status: 'uploaded',
+        uploadId: null,
+      });
+      const download = await fetch(recording!.downloadUrl!);
+      expect(Buffer.from(await download.arrayBuffer()).equals(file)).toBe(true);
+    });
+
+    it('returns 400 when a part has a wrong ETag', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const started = await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: FILE_CONTENT.length,
+      }).expect(201);
+      await putParts(started.body as StartBody, FILE_CONTENT);
+
+      await completeUpload(owner, meetingId, [
+        { partNumber: 1, etag: '"0123456789abcdef0123456789abcdef"' },
+      ]).expect(400);
+    });
+
+    it.each([
+      ['larger', 10],
+      ['smaller', -10],
+    ])('refuses a part %s than the declared size', async (_case, extra) => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const started = await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: 100,
+      }).expect(201);
+      const [part] = (started.body as StartBody).upload.parts;
+
+      const put = await fetch(part.url, {
+        method: 'PUT',
+        body: new Uint8Array(100 + extra),
+      });
+
+      expect(put.status).toBe(403);
+      const key = `meetings/${meetingId}/${(started.body as StartBody).recording.id}`;
+      await deleteRecording(owner, meetingId).expect(204);
+      expect(await storage.listMultipartUploads(key)).toEqual([]);
+    });
+
+    it('cancels an upload and leaves nothing in the bucket', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const file = Buffer.alloc(11 * MiB, 1);
+      const started = await startUpload(owner, meetingId, {
+        fileName: FILE_NAME,
+        mimeType: 'video/mp4',
+        size: file.length,
+      }).expect(201);
+      const body = started.body as StartBody;
+      // Only the first part arrives before the owner cancels
+      const [first] = body.upload.parts;
+      const put = await fetch(first.url, {
+        method: 'PUT',
+        body: new Uint8Array(file.subarray(0, body.upload.partSize)),
+      });
+      expect(put.status).toBe(200);
+      // MinIO lists multipart uploads by the whole key, not by a folder
+      const key = `meetings/${meetingId}/${body.recording.id}`;
+      expect(await storage.listMultipartUploads(key)).toHaveLength(1);
+
+      await deleteRecording(owner, meetingId).expect(204);
+
+      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+      expect(await storage.listMultipartUploads(key)).toEqual([]);
+      expect(await storage.headObject(key)).toBeNull();
+    });
+
+    it('deletes an uploaded recording with its file', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const stored = await storedRecording(meetingId, owner);
+
+      await deleteRecording(owner, meetingId).expect(204);
+
+      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+      expect(await storage.headObject(stored.storageKey)).toBeNull();
+      // The meeting can get a new recording
+      await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: 1,
+      }).expect(201);
+    });
+
+    it('lets only the owner delete', async () => {
+      const owner = await registerUser();
+      const participant = await registerUser();
+      const stranger = await registerUser();
+      const meetingId = await createdMeeting(owner, [participant]);
+      const stored = await storedRecording(meetingId, owner);
+
+      await deleteRecording(participant, meetingId).expect(403);
+      await deleteRecording(stranger, meetingId).expect(404);
+      await server().delete(`/meetings/${meetingId}/recording`).expect(401);
+
+      expect(await storage.headObject(stored.storageKey)).not.toBeNull();
+    });
+
+    it('returns 404 when there is no recording to delete', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      await deleteRecording(owner, meetingId).expect(404);
+    });
+
+    it('allows 10 starts an hour per user, then answers 429', async () => {
+      const owner = await registerUser();
+      const other = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const otherMeetingId = await createdMeeting(other);
+      const file = { fileName: 'call.mp3', mimeType: 'audio/mpeg', size: 1 };
+      // Refused starts are not counted
+      for (let i = 0; i < 12; i++) {
+        await startUpload(owner, meetingId, {
+          ...file,
+          fileName: 'call.avi',
+        }).expect(400);
+      }
+
+      for (let i = 0; i < 10; i++) {
+        await startUpload(owner, meetingId, file).expect(201);
+        await deleteRecording(owner, meetingId).expect(204);
+      }
+
+      await startUpload(owner, meetingId, file).expect(429);
+      // The limit is the user's, not the address's
+      await startUpload(other, otherMeetingId, file).expect(201);
+    });
+
+    it('lets only the owner start an upload', async () => {
+      const owner = await registerUser();
+      const participant = await registerUser();
+      const stranger = await registerUser();
+      const meetingId = await createdMeeting(owner, [participant]);
+      const file = { fileName: 'call.mp3', mimeType: 'audio/mpeg', size: 1 };
+
+      await startUpload(participant, meetingId, file).expect(403);
+      await startUpload(stranger, meetingId, file).expect(404);
+      await startUpload(stranger, randomUUID(), file).expect(404);
+      await server()
+        .post(`/meetings/${meetingId}/recording`)
+        .send(file)
+        .expect(401);
+      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+    });
+
+    it('returns 409 when the meeting already has a recording', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const file = { fileName: 'call.mp3', mimeType: 'audio/mpeg', size: 1 };
+      await startUpload(owner, meetingId, file).expect(201);
+
+      await startUpload(owner, meetingId, file).expect(409);
+    });
+
+    it.each([
+      [
+        'an .avi file',
+        { fileName: 'call.avi', mimeType: 'video/x-msvideo', size: MiB },
+        'Format .avi is not supported. Supported: mp4, webm, mov, mp3, m4a, wav, ogg',
+      ],
+      [
+        'a PDF named .mp4',
+        { fileName: 'call.mp4', mimeType: 'application/pdf', size: MiB },
+        'MIME type application/pdf does not match a .mp4 file',
+      ],
+      [
+        'a file of 2.1 GiB',
+        {
+          fileName: 'call.mp4',
+          mimeType: 'video/mp4',
+          size: Math.round(2.1 * 1024 * MiB),
+        },
+        'The file is larger than the limit of 2147483648 bytes',
+      ],
+    ])('returns 400 on %s before any upload', async (_case, file, message) => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      const res = await startUpload(owner, meetingId, file).expect(400);
+
+      expect((res.body as { message: string }).message).toBe(message);
+      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+    });
+
+    it.each([
+      ['no size', { fileName: 'call.mp4', mimeType: 'video/mp4' }],
+      ['a size of 0', { fileName: 'call.mp4', mimeType: 'video/mp4', size: 0 }],
+      [
+        'a slash in the name',
+        { fileName: 'a/b.mp4', mimeType: 'video/mp4', size: 1 },
+      ],
+    ])('returns 400 on a body with %s', async (_case, body) => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      await server()
+        .post(`/meetings/${meetingId}/recording`)
+        .set(auth(owner))
+        .send(body)
+        .expect(400);
+    });
+
+    it('lets only the owner complete an upload', async () => {
+      const owner = await registerUser();
+      const participant = await registerUser();
+      const stranger = await registerUser();
+      const meetingId = await createdMeeting(owner, [participant]);
+      const started = await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: FILE_CONTENT.length,
+      }).expect(201);
+      const parts = await putParts(started.body as StartBody, FILE_CONTENT);
+
+      await completeUpload(participant, meetingId, parts).expect(403);
+      await completeUpload(stranger, meetingId, parts).expect(404);
+      await server()
+        .post(`/meetings/${meetingId}/recording/complete`)
+        .send({ parts })
+        .expect(401);
+      await completeUpload(owner, meetingId, []).expect(400);
+
+      await completeUpload(owner, meetingId, parts).expect(200);
+    });
+
+    it('returns 404 when completing without a recording', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      await completeUpload(owner, meetingId, [
+        { partNumber: 1, etag: '"etag"' },
+      ]).expect(404);
+    });
+
+    it('finishes a complete retried after the storage joined the parts', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const started = await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: FILE_CONTENT.length,
+      }).expect(201);
+      const body = started.body as StartBody;
+      const parts = await putParts(body, FILE_CONTENT);
+      // The first complete joined the parts, then failed before the database
+      const row = await prisma.meetingRecording.findUniqueOrThrow({
+        where: { meetingId },
+      });
+      await storage.completeMultipartUpload(
+        row.storageKey,
+        row.uploadId!,
+        parts,
+      );
+
+      const res = await completeUpload(owner, meetingId, parts).expect(200);
+
+      expect(recordingOf(res)).toMatchObject({ status: 'uploaded' });
+    });
+
+    it('returns 409 when completing twice', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const started = await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: FILE_CONTENT.length,
+      }).expect(201);
+      const parts = await putParts(started.body as StartBody, FILE_CONTENT);
+      await completeUpload(owner, meetingId, parts).expect(200);
+
+      await completeUpload(owner, meetingId, parts).expect(409);
     });
   });
 
