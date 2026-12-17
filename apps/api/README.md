@@ -84,14 +84,20 @@ Prisma 7 with the `pg` driver adapter. Tables: `users`, `meetings`, `meeting_par
 npm run dev        # watch mode
 npm run build      # compile to dist/
 npm run start:prod # run compiled build
-npm run lint       # ESLint + Prettier
+npm run lint       # ESLint + Prettier (src, test, scripts)
 npm test           # Vitest unit tests, src/**/*.spec.ts
-npm run test:e2e   # Vitest e2e tests, test/*.e2e-spec.ts (need Postgres and a migrated database)
+npm run test:e2e   # Vitest e2e tests, test/*.e2e-spec.ts (need Postgres, a migrated database and MinIO)
 npm run test:cov   # unit tests with V8 coverage into coverage/
 npm run prisma:generate # regenerate the client after a schema change
 npm run prisma:migrate  # prisma migrate dev: create and apply migrations
 npm run prisma:deploy   # prisma migrate deploy: apply migrations (prod/CI)
 npm run prisma:studio   # browse the database
+```
+
+`scripts/upload-recording.ts` uploads a file through the running API as the web client would (start, `PUT` of the parts, 4 at a time with 3 attempts each, complete) for a new user and meeting; `--api-pid <pid>` reports how much the API process's memory grew meanwhile. A 1 GiB file grew it by about 3 MB, since the bytes go straight to the bucket.
+
+```bash
+node scripts/upload-recording.ts <file> [--api http://localhost:3001] [--mime video/mp4] [--api-pid <pid>]
 ```
 
 ## Tests

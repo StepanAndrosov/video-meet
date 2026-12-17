@@ -445,6 +445,112 @@ describe('Recordings (e2e)', () => {
       await startUpload(other, otherMeetingId, file).expect(201);
     });
 
+    it('lets only the owner start an upload', async () => {
+      const owner = await registerUser();
+      const participant = await registerUser();
+      const stranger = await registerUser();
+      const meetingId = await createdMeeting(owner, [participant]);
+      const file = { fileName: 'call.mp3', mimeType: 'audio/mpeg', size: 1 };
+
+      await startUpload(participant, meetingId, file).expect(403);
+      await startUpload(stranger, meetingId, file).expect(404);
+      await startUpload(stranger, randomUUID(), file).expect(404);
+      await server()
+        .post(`/meetings/${meetingId}/recording`)
+        .send(file)
+        .expect(401);
+      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+    });
+
+    it('returns 409 when the meeting already has a recording', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+      const file = { fileName: 'call.mp3', mimeType: 'audio/mpeg', size: 1 };
+      await startUpload(owner, meetingId, file).expect(201);
+
+      await startUpload(owner, meetingId, file).expect(409);
+    });
+
+    it.each([
+      [
+        'an .avi file',
+        { fileName: 'call.avi', mimeType: 'video/x-msvideo', size: MiB },
+        'Format .avi is not supported. Supported: mp4, webm, mov, mp3, m4a, wav, ogg',
+      ],
+      [
+        'a PDF named .mp4',
+        { fileName: 'call.mp4', mimeType: 'application/pdf', size: MiB },
+        'MIME type application/pdf does not match a .mp4 file',
+      ],
+      [
+        'a file of 2.1 GiB',
+        {
+          fileName: 'call.mp4',
+          mimeType: 'video/mp4',
+          size: Math.round(2.1 * 1024 * MiB),
+        },
+        'The file is larger than the limit of 2147483648 bytes',
+      ],
+    ])('returns 400 on %s before any upload', async (_case, file, message) => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      const res = await startUpload(owner, meetingId, file).expect(400);
+
+      expect((res.body as { message: string }).message).toBe(message);
+      expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+    });
+
+    it.each([
+      ['no size', { fileName: 'call.mp4', mimeType: 'video/mp4' }],
+      ['a size of 0', { fileName: 'call.mp4', mimeType: 'video/mp4', size: 0 }],
+      [
+        'a slash in the name',
+        { fileName: 'a/b.mp4', mimeType: 'video/mp4', size: 1 },
+      ],
+    ])('returns 400 on a body with %s', async (_case, body) => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      await server()
+        .post(`/meetings/${meetingId}/recording`)
+        .set(auth(owner))
+        .send(body)
+        .expect(400);
+    });
+
+    it('lets only the owner complete an upload', async () => {
+      const owner = await registerUser();
+      const participant = await registerUser();
+      const stranger = await registerUser();
+      const meetingId = await createdMeeting(owner, [participant]);
+      const started = await startUpload(owner, meetingId, {
+        fileName: 'call.mp3',
+        mimeType: 'audio/mpeg',
+        size: FILE_CONTENT.length,
+      }).expect(201);
+      const parts = await putParts(started.body as StartBody, FILE_CONTENT);
+
+      await completeUpload(participant, meetingId, parts).expect(403);
+      await completeUpload(stranger, meetingId, parts).expect(404);
+      await server()
+        .post(`/meetings/${meetingId}/recording/complete`)
+        .send({ parts })
+        .expect(401);
+      await completeUpload(owner, meetingId, []).expect(400);
+
+      await completeUpload(owner, meetingId, parts).expect(200);
+    });
+
+    it('returns 404 when completing without a recording', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      await completeUpload(owner, meetingId, [
+        { partNumber: 1, etag: '"etag"' },
+      ]).expect(404);
+    });
+
     it('returns 409 when completing twice', async () => {
       const owner = await registerUser();
       const meetingId = await createdMeeting(owner);
