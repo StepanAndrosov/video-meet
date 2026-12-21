@@ -20,8 +20,8 @@
 | 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | Done   | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
 | 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Done   | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
 | 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Done   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
-| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
-| 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
+| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Done   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
+| 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Done   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
 | 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
 | 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
 | 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
@@ -156,11 +156,12 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - Web: блок «Запись» в `_pages/meeting` (или `entities/recording`, если понадобится в фазе 6 из `features`) — карточка (имя, размер, дата, статус текстом), `<video>`/`<audio>`, фолбэк «Воспроизведение недоступно в этом браузере» + «Скачать», пустые состояния для владельца и участника, skeleton, ошибка с «Повторить», `aria-live` для статуса. Опрос раз в 5–10 с в `uploaded`/`processing`, стоп в `ready`/`failed`. `shared/api/endpoints/recordings.ts` — `getRecording`.
   - Запись читается отдельным запросом `GET …/recording`; `GET /meetings/:id` не меняется.
   - Docs: `apps/web/CLAUDE.md`, `apps/web/README.md`.
+  - Решено при реализации: блок остался в `_pages/meeting` (`ui/recording-section.tsx`, `ui/recording-player.tsx`, `model/use-recording.ts`) — фаза 6 сможет передать загрузку из `features` через композицию на странице; размер — `shared/lib/file-size`. Опрос раз в 5 с и в `uploading` тоже (запись грузит владелец в другой вкладке), стоп в `ready`/`failed`; неудачный повтор оставляет показанное и пробует снова. Каждый ответ приносит новые подписанные ссылки, поэтому показанные ссылки той же записи сохраняются, пока до их истечения больше 2 минут (иначе плеер перезагружался бы на каждом опросе); перед истечением ссылки обновляются запросом, плеер продолжает с той же позиции. Ошибка плеера или клик по «Скачать» с истёкшей ссылкой запрашивают новые ссылки; иначе ошибка `MEDIA_ERR_SRC_NOT_SUPPORTED` → «Playback is not available in this browser» + «Скачать». Плеер — в `uploaded`/`processing`/`ready`; в `uploading` и `failed` — только статус и пояснение (в `failed` — причина). Статус — `Chip` внутри `role="status"` с `aria-atomic` («Status: Ready»). Playwright-проверка — на подменённых ответах API и файлах (сгенерированные mp4/mp3, «mov» из мусорных байтов для фолбэка в Chromium, `403` для истёкшей ссылки).
 - **Out of scope:** загрузка и удаление (фаза 6).
 - **Verification:** lint, `lint:fsd`, typecheck; UI-ревью; Playwright на записях, созданных через API фаз 1–2 или напрямую в БД: `ready` (видео и аудио), `processing` с переходом в `ready` без перезагрузки, `failed` с причиной, `mov` в Firefox-подобном фолбэке, пустое состояние участника — desktop и 375 px.
 - **Done when:**
-  - [ ] AC-13 и AC-15 проверены в браузере; опрос останавливается.
-  - [ ] Проверки FSD и UI-ревью пройдены, скриншоты сделаны.
+  - [x] AC-13 и AC-15 проверены в браузере; опрос останавливается.
+  - [x] Проверки FSD и UI-ревью пройдены, скриншоты сделаны.
 
 ### Phase 6: Web: загрузка и удаление записи
 
