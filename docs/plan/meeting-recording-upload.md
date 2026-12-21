@@ -5,7 +5,7 @@
 | Status  | Draft                                                                      |
 | PRD     | [docs/prd/meeting-recording-upload.md](../prd/meeting-recording-upload.md) |
 | Created | 2026-12-11                                                                 |
-| Updated | 2026-12-17                                                                 |
+| Updated | 2026-12-21                                                                 |
 
 ## 1. Overview
 
@@ -20,7 +20,7 @@
 | 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | Done   | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
 | 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Done   | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
 | 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Todo   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
-| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
+| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Done   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
 | 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
 | 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
 | 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
@@ -131,14 +131,15 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - API: `@nestjs/bullmq`, очередь `recording-processing` за абстракцией «обработчик записи» (точка расширения для транскрипции — цель 2 PRD). Заглушка проверяет наличие объекта и размер, пишет `failed` с причиной. `CompleteRecordingUploadCommand` ставит задачу. Восстановление: при старте записи в `uploaded`/`processing` без активной задачи ставятся снова (идемпотентно, `jobId` = id записи).
   - Config: `REDIS_URL` (или `REDIS_HOST`/`REDIS_PORT`) в `env.ts`, `.env.example`.
   - Docs: `README.md` (Redis), `CLAUDE.md`, `apps/api/AGENTS.md` (очередь, e2e требует Redis), `apps/api/README.md`.
+  - Решено при реализации: Redis — `redis:8.2-alpine` с append-only, скрипт `redis:logs`; `REDIS_URL` (по умолчанию `redis://localhost:6379`), разбор в `config/redis-connection.ts`. BullMQ 6 требует отдельно установленный `ioredis` (необязательный peer), иначе воркер падает в цикле (OOM в e2e). Хендлеры зависят от абстракций `RecordingProcessingQueue` и `RecordingProcessor`, поэтому `npm test` без Redis; consumer только шлёт `ProcessRecordingCommand`, восстановление — `RecoverRecordingProcessingCommand` из `onApplicationBootstrap` без ожидания (API стартует и без Redis). Задача: 3 попытки с экспоненциальной паузой, на последней исключение → `failed` («Processing could not finish; try again later»); `removeOnComplete`/`removeOnFail`, чтобы ту же запись можно было поставить снова (восстановление, повтор в фазе 7). Ошибка очереди при `complete` не ломает ответ (`200`, запись ждёт в `uploaded` до старта). E2E существующей загрузки теперь допускают `uploaded`/`processing`/`ready` после `complete`.
 - **Out of scope:** повтор обработки (фаза 7), реальная обработка.
 - **Verification:**
   - Unit (без Redis): процессор-заглушка — `ready`, `failed` при отсутствии объекта и при несовпадении размера; восстановление ставит нужные записи.
   - E2E: загрузка → `ready` за ≤ 30 с (AC-8); удалённый из бакета объект → `failed` с причиной (AC-9); запись в `processing` + новый инстанс приложения → доходит до финального статуса (AC-10).
 - **Done when:**
-  - [ ] Записи не зависают в `uploaded`/`processing`.
-  - [ ] `npm test` не требует Redis; e2e с Redis проходят.
-  - [ ] Документация обновлена.
+  - [x] Записи не зависают в `uploaded`/`processing`.
+  - [x] `npm test` не требует Redis; e2e с Redis проходят.
+  - [x] Документация обновлена.
 
 ### Phase 5: Web: блок записи (просмотр, статус, опрос)
 
@@ -269,6 +270,6 @@ Deferred: часть FR-11 / AC-12 «удаление встречи удаля�
 - [x] Ответ `GET …/recording` без записи — решено: `{ recording: null }`, чтобы отличать «нет записи» от «нет доступа».
 - [x] Поле `recording` в `GET /meetings/:id` — решено: не добавлять, запись читается отдельным запросом.
 - [x] Планировщик очистки брошенных загрузок (фаза 8) — решено: повторяемая задача BullMQ, не `@nestjs/schedule`; фаза 8 зависит от фазы 4.
-- [ ] E2E начинают требовать MinIO (фаза 1, таблица «Needs» обновлена) и Redis (фаза 4) — обновить таблицу «Needs» в `apps/api/AGENTS.md`; `npm test` (pre-commit) должен оставаться без внешних сервисов.
+- [x] E2E начинают требовать MinIO (фаза 1) и Redis (фаза 4) — таблица «Needs» в `apps/api/AGENTS.md` обновлена; `npm test` (pre-commit) должен оставаться без внешних сервисов.
 - [ ] В web нет тест-раннера — логика multipart (разбиение, повтор частей) проверяется только Playwright; при желании добавить Vitest в web отдельной задачей.
 - [ ] Сколько хранить записи и квоты на пользователя — не блокируют фазы, по умолчанию бессрочно и без квот (PRD).

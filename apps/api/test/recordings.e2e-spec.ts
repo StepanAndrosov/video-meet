@@ -46,6 +46,11 @@ function userIdFromToken(token: string): string {
 }
 
 const FILE_NAME = 'Встреча 12.12.mp4';
+// After complete the recording is queued for processing, which may already
+// have started or finished (recording-processing.e2e-spec.ts covers it)
+const COMPLETED_STATUS = expect.stringMatching(
+  /^(uploaded|processing|ready)$/,
+) as string;
 const FILE_CONTENT = Buffer.from('not really a video, but bytes all the same');
 
 describe('Recordings (e2e)', () => {
@@ -311,10 +316,10 @@ describe('Recordings (e2e)', () => {
         fileName: FILE_NAME,
         mimeType: 'video/mp4',
         size: file.length,
-        status: 'uploaded',
+        status: COMPLETED_STATUS,
       });
       expect(recordingOf(await getRecording(owner, meetingId))).toMatchObject({
-        status: 'uploaded',
+        status: COMPLETED_STATUS,
         size: file.length,
       });
       const row = await prisma.meetingRecording.findUniqueOrThrow({
@@ -326,7 +331,7 @@ describe('Recordings (e2e)', () => {
         mimeType: 'video/mp4',
         size: BigInt(file.length),
         storageKey: `meetings/${meetingId}/${body.recording.id}`,
-        status: 'uploaded',
+        status: COMPLETED_STATUS,
         uploadId: null,
       });
       const download = await fetch(recording!.downloadUrl!);
@@ -590,7 +595,7 @@ describe('Recordings (e2e)', () => {
 
       const res = await completeUpload(owner, meetingId, parts).expect(200);
 
-      expect(recordingOf(res)).toMatchObject({ status: 'uploaded' });
+      expect(recordingOf(res)).toMatchObject({ status: COMPLETED_STATUS });
     });
 
     it('returns 409 when completing twice', async () => {
