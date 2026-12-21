@@ -20,7 +20,7 @@
 | 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | Done   | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
 | 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Done   | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
 | 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Done   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
-| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
+| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Done   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
 | 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
 | 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
 | 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
