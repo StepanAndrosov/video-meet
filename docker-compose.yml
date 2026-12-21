@@ -96,6 +96,24 @@ services:
           }' 2>/dev/null || echo "notice: no lifecycle rule support, the storage server config applies"
         echo "bucket $$BUCKET is ready"
 
+  # Queue of recording processing jobs (BullMQ). Append-only persistence keeps
+  # queued jobs across restarts; BullMQ needs keys never to be evicted.
+  redis:
+    image: redis:8.2-alpine
+    container_name: video-meet-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   postgres-data:
   minio-data:
+  redis-data:
