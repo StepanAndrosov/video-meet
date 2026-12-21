@@ -52,6 +52,7 @@ Needs `Authorization: Bearer <accessToken>`, otherwise `401`. Every route answer
 | `GET /meetings/:id/recording`           |                                     | `200 { recording }`         |                                                                                                             |
 | `POST /meetings/:id/recording`          | `{ fileName, mimeType, size }`      | `201 { recording, upload }` | `400` invalid body, type or size; `403` not the owner; `409` recording exists; `429` over 10 starts an hour |
 | `POST /meetings/:id/recording/complete` | `{ parts: [{ partNumber, etag }] }` | `200 { recording }`         | `400` parts or size do not match; `403` not the owner; `404` no recording; `409` not uploading              |
+| `POST /meetings/:id/recording/retry`    |                                     | `200 { recording }`         | `403` not the owner; `404` no recording; `409` not `failed`                                                 |
 | `DELETE /meetings/:id/recording`        |                                     | `204`                       | `403` not the owner; `404` no recording                                                                     |
 
 `recording` is `null` when the meeting has no recording, so "no recording" (`200`) differs from "no access" (`404`). Otherwise it is `{ id, meetingId, uploadedById, fileName, mimeType, size, status, error, createdAt, updatedAt, playbackUrl, downloadUrl, urlsExpireAt }`: `status` is `uploading`, `uploaded`, `processing`, `ready` or `failed` (`error` holds the reason); `size` is in bytes. `playbackUrl` (`Content-Disposition: inline`) and `downloadUrl` (`attachment`, original file name) are presigned URLs of the private bucket that expire at `urlsExpireAt` (`RECORDING_URL_TTL_SECONDS`); request the route again for fresh ones. Both are `null` while the status is `uploading`. The owner and the participants of the meeting may read it.
@@ -71,18 +72,19 @@ A completed recording goes `uploaded` → `processing` → `ready` or `failed` b
 - For now processing is a stub (`StubRecordingProcessor`): the file must be in the bucket with the declared size, otherwise the recording is `failed` with the reason in `error` (`The file is missing from storage`, `The file has N bytes instead of M`). Real work (transcoding, transcription) replaces it behind `RecordingProcessor`.
 - When processing throws (the storage is down), the job is tried 3 times with exponential backoff; after the last attempt the recording is `failed` (`Processing could not finish; try again later`).
 - At start every API instance queues the recordings left `uploaded` or `processing` (a restart, a crash, Redis down at complete), so none stays stuck. When the queue is unreachable at complete, the answer is still `200` and the recording waits in `uploaded` for the next start.
+- `POST /meetings/:id/recording/retry` (owner only) queues a `failed` recording again: it becomes `uploaded` without its `error` and answers like `GET`; any other status gets `409`, so two retries at once queue it once.
 - `main.ts` enables shutdown hooks, so on `SIGTERM` / `SIGINT` the workers finish the current job and close.
 
 ## Architecture
 
 Modules (`auth`, `users`, `meetings`, `recordings`) follow CQRS with `@nestjs/cqrs`: controllers send commands (writes, actions) and queries (reads) to `CommandBus` / `QueryBus`, and one handler per command or query does the work. Modules talk to each other only through these buses. Conventions: `AGENTS.md`, section CQRS.
 
-| Module       | Commands                                                                                                               | Queries                        |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `auth`       | `Register`, `Login`                                                                                                    |                                |
-| `users`      | `CreateUser`                                                                                                           | `GetUserByLogin`, `UsersExist` |
-| `meetings`   | `CreateMeeting`                                                                                                        | `GetMeetings`, `GetMeeting`    |
-| `recordings` | `StartRecordingUpload`, `CompleteRecordingUpload`, `DeleteRecording`, `ProcessRecording`, `RecoverRecordingProcessing` | `GetRecording`                 |
+| Module       | Commands                                                                                                                                           | Queries                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `auth`       | `Register`, `Login`                                                                                                                                |                                |
+| `users`      | `CreateUser`                                                                                                                                       | `GetUserByLogin`, `UsersExist` |
+| `meetings`   | `CreateMeeting`                                                                                                                                    | `GetMeetings`, `GetMeeting`    |
+| `recordings` | `StartRecordingUpload`, `CompleteRecordingUpload`, `DeleteRecording`, `ProcessRecording`, `RecoverRecordingProcessing`, `RetryRecordingProcessing` | `GetRecording`                 |
 
 `storage` is not a CQRS module: `StorageModule` exports `StorageService`, the S3 bucket (MinIO locally, `@aws-sdk/client-s3`), which handlers of other modules inject.
 

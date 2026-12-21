@@ -23,7 +23,7 @@
 | 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Done   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
 | 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Done   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
 | 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Done   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
-| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
+| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Done   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
 | 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
 
 Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7`; `{2, 4, 6} → 8`.
@@ -201,8 +201,9 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - API: `RetryRecordingProcessingCommand` → `POST …/retry` (только владелец, только из `failed`, иначе `409`).
   - Web: «Повторить обработку» в состоянии `failed`; «Заменить» с подтверждением = `DELETE` + запуск загрузки фазы 6 (`useRecordingUpload` в `_pages/meeting`).
   - Docs: `apps/api/README.md` (маршрут), web-доки при новых слайсах.
+  - Решено при реализации: переход `failed` → `uploaded` — одним условным `updateMany`, поэтому два одновременных повтора ставят запись в очередь один раз (второй получает `409`); сбой очереди, как и после `complete`, не ошибка ответа — запись ждёт в `uploaded` следующего старта. E2E маршрута — в `recording-processing.e2e-spec.ts` (нужен воркер). Web: `ui/retry-processing-button.tsx` (только в `failed`; `409`/`404` → тихий перезапрос) и `ui/replace-recording-button.tsx`: сначала выбор файла и его проверка (неподходящий файл не удаляет запись), затем подтверждение, `DELETE` и загрузка через `useRecordingUpload` страницы. Если новый файл не начнёт загружаться (например, `429`), старая запись уже удалена — блок показывает область загрузки с ошибкой.
 - **Verification:** unit на handler (успех, `403`, `404`, `409`); e2e на маршрут; Playwright: `failed` → повтор → `ready`, замена — desktop и 375 px; UI-ревью.
-- **Done when:** [ ] AC-11 проверен; [ ] замена оставляет ровно одну запись и один объект; [ ] тесты, lint, UI-ревью пройдены.
+- **Done when:** [x] AC-11 проверен; [x] замена оставляет ровно одну запись и один объект; [x] тесты, lint, UI-ревью пройдены.
 
 ### Phase 8: Очистка брошенных загрузок
 
