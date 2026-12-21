@@ -1,0 +1,210 @@
+import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import type { RecordingStatus } from '../src/generated/prisma/client.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { RecordingProcessingQueue } from '../src/recordings/processing/recording-processing-queue.js';
+import { StorageService } from '../src/storage/storage.service.js';
+
+// Needs Postgres, MinIO with its bucket and Redis from docker-compose.yml
+// (`npm run db:up` in the repo root). The app's own queue worker processes
+// the jobs, as in production.
+
+interface TestUser {
+  id: string;
+  token: string;
+}
+
+interface StartBody {
+  recording: { id: string };
+  upload: { partSize: number; parts: { partNumber: number; url: string }[] };
+}
+
+const FINAL: RecordingStatus[] = ['ready', 'failed'];
+const CONTENT = Buffer.from('processing e2e: some bytes of a recording');
+
+async function createApp(): Promise<INestApplication<App>> {
+  const moduleFixture = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  const app = moduleFixture.createNestApplication<INestApplication<App>>();
+  await app.init();
+  return app;
+}
+
+describe('Recording processing (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let storage: StorageService;
+
+  const server = () => request(app.getHttpServer());
+  const auth = (user: TestUser) => ({
+    Authorization: `Bearer ${user.token}`,
+  });
+
+  beforeAll(async () => {
+    app = await createApp();
+    prisma = app.get(PrismaService);
+    storage = app.get(StorageService);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function registerUser(): Promise<TestUser> {
+    const res = await server()
+      .post('/auth/register')
+      .send({ login: `user-${randomUUID()}`, password: 'S3cret-password!' })
+      .expect(201);
+    const token = (res.body as { accessToken: string }).accessToken;
+    const [, payload] = token.split('.');
+    const { sub } = JSON.parse(
+      Buffer.from(payload, 'base64url').toString('utf8'),
+    ) as { sub: string };
+    return { id: sub, token };
+  }
+
+  async function createdMeeting(owner: TestUser): Promise<string> {
+    const res = await server()
+      .post('/meetings')
+      .set(auth(owner))
+      .send({
+        title: 'Processed meeting',
+        date: '2027-01-15T10:00:00.000Z',
+        participants: [],
+      })
+      .expect(201);
+    return (res.body as { id: string }).id;
+  }
+
+  /** Puts `content` into the bucket as a one-part multipart upload. */
+  async function putObject(key: string, content: Buffer): Promise<void> {
+    const { uploadId } = await storage.createMultipartUpload(key, 'video/mp4');
+    const [part] = await storage.signUploadParts(
+      key,
+      uploadId,
+      [{ partNumber: 1, size: content.length }],
+      60,
+    );
+    const put = await fetch(part.url, { method: 'PUT', body: content });
+    expect(put.status).toBe(200);
+    await storage.completeMultipartUpload(key, uploadId, [
+      { partNumber: 1, etag: put.headers.get('etag') ?? '' },
+    ]);
+  }
+
+  /** A recording row written with Prisma, without going through the API. */
+  async function recordingRow(status: RecordingStatus, size: number) {
+    const owner = await registerUser();
+    const meetingId = await createdMeeting(owner);
+    const id = randomUUID();
+    const storageKey = `meetings/${meetingId}/${id}`;
+    await prisma.meetingRecording.create({
+      data: {
+        id,
+        meetingId,
+        uploadedById: owner.id,
+        fileName: 'call.mp4',
+        mimeType: 'video/mp4',
+        size,
+        storageKey,
+        status,
+      },
+    });
+    return { id, storageKey };
+  }
+
+  /** Polls the row until it reaches `ready` or `failed`. */
+  async function settled(id: string, timeoutMs = 30_000) {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const row = await prisma.meetingRecording.findUniqueOrThrow({
+        where: { id },
+      });
+      if (FINAL.includes(row.status) || Date.now() > deadline) {
+        return row;
+      }
+      await sleep(200);
+    }
+  }
+
+  it('makes an uploaded recording ready within 30 s (AC-8)', async () => {
+    const owner = await registerUser();
+    const meetingId = await createdMeeting(owner);
+    const started = await server()
+      .post(`/meetings/${meetingId}/recording`)
+      .set(auth(owner))
+      .send({
+        fileName: 'call.mp4',
+        mimeType: 'video/mp4',
+        size: CONTENT.length,
+      })
+      .expect(201);
+    const body = started.body as StartBody;
+    const [part] = body.upload.parts;
+    const put = await fetch(part.url, { method: 'PUT', body: CONTENT });
+    expect(put.status).toBe(200);
+    const startedAt = Date.now();
+    await server()
+      .post(`/meetings/${meetingId}/recording/complete`)
+      .set(auth(owner))
+      .send({ parts: [{ partNumber: 1, etag: put.headers.get('etag') }] })
+      .expect(200);
+
+    const row = await settled(body.recording.id);
+
+    expect(row).toMatchObject({ status: 'ready', error: null });
+    expect(Date.now() - startedAt).toBeLessThan(30_000);
+    const res = await server()
+      .get(`/meetings/${meetingId}/recording`)
+      .set(auth(owner))
+      .expect(200);
+    expect(res.body).toMatchObject({
+      recording: { status: 'ready', error: null },
+    });
+  });
+
+  it('fails with a reason when the file is gone from the bucket (AC-9)', async () => {
+    const { id } = await recordingRow('uploaded', CONTENT.length);
+
+    await app.get(RecordingProcessingQueue).enqueue(id);
+
+    expect(await settled(id)).toMatchObject({
+      status: 'failed',
+      error: 'The file is missing from storage',
+    });
+  });
+
+  it('fails with a reason when the file has another size', async () => {
+    const { id, storageKey } = await recordingRow(
+      'uploaded',
+      CONTENT.length + 1,
+    );
+    await putObject(storageKey, CONTENT);
+
+    await app.get(RecordingProcessingQueue).enqueue(id);
+
+    expect(await settled(id)).toMatchObject({
+      status: 'failed',
+      error: `The file has ${CONTENT.length} bytes instead of ${CONTENT.length + 1}`,
+    });
+  });
+
+  it('finishes a recording left in processing once a new instance starts (AC-10)', async () => {
+    // As after a crash mid-processing: the row says processing, no job exists
+    const { id, storageKey } = await recordingRow('processing', CONTENT.length);
+    await putObject(storageKey, CONTENT);
+
+    const restarted = await createApp();
+    try {
+      expect(await settled(id)).toMatchObject({ status: 'ready', error: null });
+    } finally {
+      await restarted.close();
+    }
+  });
+});

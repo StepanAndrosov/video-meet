@@ -29,6 +29,9 @@ const envSchema = z.object({
     .positive()
     .max(Number.MAX_SAFE_INTEGER)
     .default(2 * 1024 ** 3),
+
+  // Redis of the recording processing queue (BullMQ): redis://[user:password@]host:port[/db]
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
 });
 
 export type Env = z.infer<typeof envSchema>;

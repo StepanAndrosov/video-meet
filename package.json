@@ -23,6 +23,7 @@
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",
     "storage:logs": "docker compose logs -f minio minio-init",
+    "redis:logs": "docker compose logs -f redis",
     "db:migrate": "npm run prisma:migrate -w @video-meet/api",
     "prepare": "husky"
   },

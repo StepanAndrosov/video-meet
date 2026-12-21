@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
@@ -13,6 +14,7 @@ import {
   StorageService,
   type UploadedPart,
 } from '../../storage/storage.service.js';
+import { RecordingProcessingQueue } from '../processing/recording-processing-queue.js';
 import { GetRecordingQuery } from '../queries/get-recording.query.js';
 import { partLayout } from '../recording-file.js';
 import type { GetRecordingResponse } from '../recordings.schemas.js';
@@ -22,10 +24,13 @@ const NOT_UPLOADING = 'The recording is not being uploaded';
 
 @CommandHandler(CompleteRecordingUploadCommand)
 export class CompleteRecordingUploadHandler implements ICommandHandler<CompleteRecordingUploadCommand> {
+  private readonly logger = new Logger(CompleteRecordingUploadHandler.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly queryBus: QueryBus,
     private readonly storage: StorageService,
+    private readonly processingQueue: RecordingProcessingQueue,
   ) {}
 
   async execute({
@@ -88,6 +93,7 @@ export class CompleteRecordingUploadHandler implements ICommandHandler<CompleteR
       throw new ConflictException(NOT_UPLOADING);
     }
 
+    await this.queueProcessing(recording.id);
     return this.queryBus.execute(new GetRecordingQuery(meetingId, userId));
   }
 
@@ -114,6 +120,21 @@ export class CompleteRecordingUploadHandler implements ICommandHandler<CompleteR
       }
       throw new BadRequestException(
         'The storage rejected the parts: one is missing or its ETag is wrong',
+      );
+    }
+  }
+
+  /**
+   * The upload itself succeeded, so a queue failure is not the client's
+   * error: the recording stays `uploaded` and is queued at the next start.
+   */
+  private async queueProcessing(recordingId: string): Promise<void> {
+    try {
+      await this.processingQueue.enqueue(recordingId);
+    } catch (error) {
+      this.logger.error(
+        `Could not queue the processing of ${recordingId}`,
+        error,
       );
     }
   }
