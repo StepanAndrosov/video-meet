@@ -24,7 +24,7 @@
 | 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Done   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
 | 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Done   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
 | 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Done   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
-| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
+| 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Done   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
 
 Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7`; `{2, 4, 6} → 8`.
 Параллельно: 1 и 3; затем 2 и 5; затем 4 и 6; затем 7 и 8.
@@ -219,8 +219,9 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - API: команда очистки (abort multipart и удаление строки), которую запускает повторяемая задача BullMQ (job scheduler) — выполняется один раз даже при нескольких инстансах API; порог в env (`RECORDING_STALE_UPLOAD_HOURS`, по умолчанию 24).
   - Web: состояние «Загрузка не завершена» для записи в `uploading`, открытой не в той сессии, что загружает, с «Начать заново» (`DELETE` + новая загрузка).
   - Docs: `apps/api/AGENTS.md`, `apps/api/README.md` (задача, env, зависимость).
+  - Решено при реализации: отдельная очередь `recording-cleanup` с job scheduler `stale-upload-cleanup` (раз в час), который каждый инстанс upsert-ит при старте (`StaleUploadCleanupScheduler`, без ожидания, как восстановление обработки); работа — `CleanUpStaleUploadsCommand`. Строка удаляется первой и только если ещё `uploading` (условный `deleteMany`): `complete`, пришедший позже, не найдёт строки и удалит свой файл; затем abort multipart и удаление объекта, сбой хранилища логируется (ключ и upload id) и не останавливает остальные. `RECORDING_STALE_UPLOAD_HOURS` — от 7 (части подписаны на 6 ч, живая загрузка не обрывается) до 720. Web: состояние для владельца, когда запись `uploading`, а эта вкладка её не грузит, — `Alert` «The upload was not finished» и «Start over» (`ReplaceRecordingButton` в режиме `restart`: выбор файла, подтверждение, `DELETE`, загрузка); участник видит прежний текст.
 - **Verification:** unit на команду очистки (выбирает только старые `uploading`); e2e: запись с `createdAt` в прошлом → после запуска очистки нет строки и multipart (AC-17); Playwright для нового состояния; UI-ревью.
-- **Done when:** [ ] AC-17 проверен; [ ] тесты, lint, UI-ревью пройдены; документация обновлена.
+- **Done when:** [x] AC-17 проверен; [x] тесты, lint, UI-ревью пройдены; документация обновлена.
 
 ## 4. Requirement coverage
 

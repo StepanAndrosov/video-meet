@@ -18,7 +18,7 @@ Infrastructure (`docker-compose.yml`):
 
 `minio` is the S3-compatible storage for meeting recordings (the upstream MinIO images are no longer published; this is a community build of the last release). `minio-init` runs once on every `db:up` (which waits for it): it creates the bucket and keeps it private, then exits. It also tries to set the bucket's CORS and lifecycle rules through the S3 API; MinIO implements neither, so the `minio` service covers them: `MINIO_API_CORS_ALLOW_ORIGIN` lets `WEB_ORIGIN` upload parts from the browser (`ETag` is exposed) and `MINIO_API_STALE_UPLOADS_EXPIRY` drops unfinished multipart uploads after 24 h.
 
-`redis` holds the queue of recording processing jobs (BullMQ), with append-only persistence so that queued jobs survive a restart.
+`redis` holds the BullMQ queues of recording processing jobs and of the hourly cleanup of abandoned uploads, with append-only persistence so that queued jobs survive a restart.
 
 ## Getting started
 
@@ -62,6 +62,6 @@ MinIO serves the S3 API on http://localhost:9000 and the admin console on http:/
 
 ## Queue
 
-Redis listens on `localhost:6379` (override the port with `REDIS_PORT` in `.env` and keep `REDIS_URL` in `apps/api/.env` in step). The API's BullMQ queue `recording-processing` lives there; see `apps/api/README.md`.
+Redis listens on `localhost:6379` (override the port with `REDIS_PORT` in `.env` and keep `REDIS_URL` in `apps/api/.env` in step). The API's BullMQ queues `recording-processing` and `recording-cleanup` (hourly job scheduler) live there; see `apps/api/README.md`.
 
 Run a script in one app: `npm run <script> -w @video-meet/api`.
