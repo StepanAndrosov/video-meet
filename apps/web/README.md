@@ -22,8 +22,9 @@ Feature-Sliced Design: Next.js routes in `app/` re-export pages from `src/` laye
 
 ## Pages
 
-- `/` — home, signed-in users only (otherwise redirects to `/login`): greeting with the user's login, meetings count (`GET /meetings`), "Create meeting" button (no action yet), sign out. A `401` from the API clears the token and redirects to `/login`.
+- `/` — home, signed-in users only (otherwise redirects to `/login`): greeting with the user's login, list of the user's meetings (`GET /meetings`) with title, date and role (owner / invited), each linking to its page, an empty state, "Create meeting" button (no action yet), sign out. A `401` from the API clears the token and redirects to `/login`.
+- `/meetings/:id` — meeting page, signed-in users only: title, date, owner and participants (`GET /meetings/:id`). The API returns user ids only, so the current user is shown as "You" and others by id. "Meeting not found" when the API answers `404` (someone else's or missing meeting) or `400` (malformed id); error with "Retry"; a `401` redirects to `/login`.
 - `/login` — sign-in form: `POST /auth/login`, stores the access token in `localStorage` (`accessToken`) and redirects to `/`; a `401` shows "Wrong login or password".
 - `/register` — sign-up form: `POST /auth/register`, stores the access token and redirects to `/`.
 
-Auth is client-side: the token lives in `localStorage`, so `/` renders a skeleton on the server and checks the token in the browser.
+Auth is client-side: the token lives in `localStorage`, so `/` and `/meetings/:id` render a skeleton on the server and checks the token in the browser.
