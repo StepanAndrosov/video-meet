@@ -19,8 +19,8 @@
 | --- | ------------------------------------------ | --------------------------------------- | ---------- | ------ | -------------------------------------------------------------- |
 | 1   | Хранилище, модель и чтение записи          | FR-6 (модель), FR-15                    | —          | Done   | [#1](https://github.com/StepanAndrosov/video-meet/milestone/1) |
 | 2   | API загрузки и удаления записи             | FR-1…FR-5, FR-6, FR-7 (частично), FR-11 | 1          | Done   | [#3](https://github.com/StepanAndrosov/video-meet/milestone/3) |
-| 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Todo   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
-| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Done   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
+| 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Done   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
+| 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Todo   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
 | 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Todo   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
 | 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
 | 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
@@ -107,12 +107,13 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Scope:**
   - Web: маршрут `app/meetings/[id]/page.tsx` → `_pages/meeting` (данные встречи, skeleton, ошибка с «Повторить», not-found, редирект на `/login` без сессии); на главной (`_pages/home`) список встреч со ссылками вместо одного счётчика. Общие сессия/редирект — вынести в `shared` или `entities`, раз они нужны второй странице (по правилам `fsd`). `shared/api/endpoints/meetings.ts` — `getMeeting`.
   - Docs: `apps/web/CLAUDE.md`, `apps/web/README.md` (новый маршрут, слайс, перенос сессии).
+  - Решено при реализации: сессия — `shared/lib/session` (`useSession`, `useRequireSession` с редиректом и `signOut`), а не `entities`: бизнес-модели в ней нет; дата — `shared/lib/date`. API отдаёт только id пользователей, поэтому на странице встречи текущий пользователь — «You», остальные — по id (эндпоинта поиска пользователей нет). `400` на невалидный id показывается как not-found. `params` читаются внутри `Suspense` (требование `cacheComponents`). UI на английском, как остальной web: «Встреча не найдена» → «Meeting not found». Playwright-проверка шла на подменённых ответах API (перехват запросов), без запущенного API.
 - **Out of scope:** блок записи.
 - **Verification:** `npm run lint`, `npm run lint:fsd`, `npm run typecheck`; UI-ревью по `ui-ux-pro-max`; Playwright: главная со списком и пустым списком, страница встречи, not-found, загрузка и ошибка — desktop и 375 px, скриншоты в `screenshots/`.
 - **Done when:**
-  - [ ] AC-16 выполняется (кроме блока записи).
-  - [ ] Проверки FSD и UI-ревью пройдены, скриншоты сделаны.
-  - [ ] Документация web обновлена.
+  - [x] AC-16 выполняется (кроме блока записи).
+  - [x] Проверки FSD и UI-ревью пройдены, скриншоты сделаны.
+  - [x] Документация web обновлена.
 
 ### Phase 4: Обработка-заглушка на BullMQ
 

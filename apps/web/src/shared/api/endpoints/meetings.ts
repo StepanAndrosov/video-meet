@@ -15,3 +15,11 @@ export interface Meeting {
 export function getMeetings(signal?: AbortSignal): Promise<Meeting[]> {
   return authRequest('/meetings', { method: 'GET', signal });
 }
+
+/** One meeting the signed-in user owns or is invited to; `404` otherwise. */
+export function getMeeting(id: string, signal?: AbortSignal): Promise<Meeting> {
+  return authRequest(`/meetings/${encodeURIComponent(id)}`, {
+    method: 'GET',
+    signal,
+  });
+}
