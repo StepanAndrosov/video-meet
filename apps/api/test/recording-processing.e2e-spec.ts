@@ -1,12 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import type { RecordingStatus } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  PROCESS_RECORDING_JOB,
+  RECORDING_PROCESSING_QUEUE,
+} from '../src/recordings/processing/recording-processing.constants.js';
 import { RecordingProcessingQueue } from '../src/recordings/processing/recording-processing-queue.js';
 import { StorageService } from '../src/storage/storage.service.js';
 
@@ -236,6 +242,33 @@ describe('Recording processing (e2e)', () => {
       expect(recording).toMatchObject({ id, error: null });
       expect(recording.status).not.toBe('failed');
       expect(await settled(id)).toMatchObject({ status: 'ready', error: null });
+    });
+
+    it('processes it even while the job that failed it still exists', async () => {
+      const { id, storageKey, owner, meetingId } = await recordingRow(
+        'failed',
+        CONTENT.length,
+        'broken',
+      );
+      await putObject(storageKey, CONTENT);
+      // As right after a failure: BullMQ drops the job only once it returns
+      const queue = app.get<Queue>(getQueueToken(RECORDING_PROCESSING_QUEUE));
+      const leftover = await queue.add(
+        PROCESS_RECORDING_JOB,
+        { recordingId: id },
+        { jobId: id, delay: 60_000 },
+      );
+
+      try {
+        await retry(meetingId).set(auth(owner)).expect(200);
+
+        expect(await settled(id)).toMatchObject({
+          status: 'ready',
+          error: null,
+        });
+      } finally {
+        await leftover.remove();
+      }
     });
 
     it('returns 409 when the recording has not failed', async () => {

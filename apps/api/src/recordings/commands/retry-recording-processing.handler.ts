@@ -66,7 +66,7 @@ export class RetryRecordingProcessingHandler implements ICommandHandler<RetryRec
    */
   private async queueProcessing(recordingId: string): Promise<void> {
     try {
-      await this.processingQueue.enqueue(recordingId);
+      await this.processingQueue.enqueue(recordingId, { retry: true });
     } catch (error) {
       this.logger.error(
         `Could not queue the processing of ${recordingId}`,

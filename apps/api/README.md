@@ -68,7 +68,7 @@ Uploading: the file goes from the client straight to the bucket, never through t
 
 ## Processing
 
-A completed recording goes `uploaded` → `processing` → `ready` or `failed` by itself; clients poll `GET /meetings/:id/recording`. The work runs in the BullMQ queue `recording-processing` (`@nestjs/bullmq`, `bullmq` with `ioredis`, Redis from `REDIS_URL`), one job per recording with the recording's id as job id, so a recording is never queued twice at once. A worker runs inside every API instance.
+A completed recording goes `uploaded` → `processing` → `ready` or `failed` by itself; clients poll `GET /meetings/:id/recording`. The work runs in the BullMQ queue `recording-processing` (`@nestjs/bullmq`, `bullmq` with `ioredis`, Redis from `REDIS_URL`), one job per recording with the recording's id as job id, so a recording is never queued twice at once. A retry is the exception: it gets an id of its own (`<recordingId>-retry-<uuid>`), because the job that wrote `failed` is removed only after it returns and BullMQ ignores a job whose id still exists. A worker runs inside every API instance.
 
 - For now processing is a stub (`StubRecordingProcessor`): the file must be in the bucket with the declared size, otherwise the recording is `failed` with the reason in `error` (`The file is missing from storage`, `The file has N bytes instead of M`). Real work (transcoding, transcription) replaces it behind `RecordingProcessor`.
 - When processing throws (the storage is down), the job is tried 3 times with exponential backoff; after the last attempt the recording is `failed` (`Processing could not finish; try again later`).
