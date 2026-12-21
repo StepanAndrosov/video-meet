@@ -1,6 +1,6 @@
 # video-meet
 
-npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). `docker-compose.yml` runs Postgres, MinIO (S3-compatible storage for meeting recordings, bucket set up by the one-off `minio-init`) and Redis (BullMQ queue of recording processing); `npm run db:up` starts them all. See `README.md` for scripts and ports; each app has its own `CLAUDE.md` / `AGENTS.md`. Husky's `.husky/pre-commit` runs `npm run lint` and `npm test` on every commit: keep both passing.
+npm-workspaces monorepo: `apps/web` (Next.js) and `apps/api` (NestJS). `docker-compose.yml` runs Postgres, MinIO (S3-compatible storage for meeting recordings, bucket set up by the one-off `minio-init`) and Redis (BullMQ queues of recording processing and of the cleanup of abandoned uploads); `npm run db:up` starts them all. See `README.md` for scripts and ports; each app has its own `CLAUDE.md` / `AGENTS.md`. Husky's `.husky/pre-commit` runs `npm run lint` and `npm test` on every commit: keep both passing.
 
 Requirements for a new feature are written before implementation with the `prd` skill (`.claude/skills/prd/SKILL.md`); PRDs live in `docs/prd/<feature-slug>.md`. A PRD is split into independent implementation phases with the `plan-phase` skill (`.claude/skills/plan-phase/SKILL.md`); plans live in `docs/plan/<feature-slug>.md`. A plan becomes a GitHub backlog (one milestone per phase, one issue per task of the phase, milestone and issue numbers written back into the plan) with the `issues` skill (`.claude/skills/issues/SKILL.md`).
 

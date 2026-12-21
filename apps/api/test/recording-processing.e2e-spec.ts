@@ -97,7 +97,10 @@ describe('Recording processing (e2e)', () => {
       [{ partNumber: 1, size: content.length }],
       60,
     );
-    const put = await fetch(part.url, { method: 'PUT', body: content });
+    const put = await fetch(part.url, {
+      method: 'PUT',
+      body: new Uint8Array(content),
+    });
     expect(put.status).toBe(200);
     await storage.completeMultipartUpload(key, uploadId, [
       { partNumber: 1, etag: put.headers.get('etag') ?? '' },

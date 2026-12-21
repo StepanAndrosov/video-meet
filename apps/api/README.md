@@ -6,21 +6,22 @@ NestJS backend. Listens on `PORT` (default `3001`); CORS allows `WEB_ORIGIN` (de
 
 Copy `.env.example` to `.env`. The app (`@nestjs/config`, validated in `src/config/env.ts`) and the Prisma CLI (`prisma.config.ts`) read it.
 
-| Variable                    | Required | Default                  | Purpose                                                                                        |
-| --------------------------- | -------- | ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `PORT`                      | no       | `3001`                   | HTTP port                                                                                      |
-| `WEB_ORIGIN`                | no       | `http://localhost:3000`  | Allowed CORS origin                                                                            |
-| `DATABASE_URL`              | yes      |                          | Postgres connection string                                                                     |
-| `JWT_SECRET`                | yes      |                          | HS256 secret for access tokens, 16+ characters                                                 |
-| `JWT_EXPIRES_IN`            | no       | `1h`                     | Token lifetime: seconds or `15m`, `1h`, `7d`...                                                |
-| `STORAGE_ENDPOINT`          | yes      |                          | S3 endpoint, also used in presigned URLs the browser opens (`http://localhost:9000` for MinIO) |
-| `STORAGE_REGION`            | no       | `us-east-1`              | S3 region                                                                                      |
-| `STORAGE_BUCKET`            | yes      |                          | Bucket of recordings (`video-meet-recordings`, created by `minio-init`)                        |
-| `STORAGE_ACCESS_KEY`        | yes      |                          | Storage access key                                                                             |
-| `STORAGE_SECRET_KEY`        | yes      |                          | Storage secret key                                                                             |
-| `RECORDING_URL_TTL_SECONDS` | no       | `900`                    | Lifetime of presigned playback and download URLs, 1–900                                        |
-| `RECORDING_MAX_SIZE_BYTES`  | no       | `2147483648`             | Largest recording accepted for upload, bytes (2 GiB)                                           |
-| `REDIS_URL`                 | no       | `redis://localhost:6379` | Redis of the processing queue (BullMQ): `redis[s]://[user:password@]host:port[/db]`            |
+| Variable                       | Required | Default                  | Purpose                                                                                                                   |
+| ------------------------------ | -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                         | no       | `3001`                   | HTTP port                                                                                                                 |
+| `WEB_ORIGIN`                   | no       | `http://localhost:3000`  | Allowed CORS origin                                                                                                       |
+| `DATABASE_URL`                 | yes      |                          | Postgres connection string                                                                                                |
+| `JWT_SECRET`                   | yes      |                          | HS256 secret for access tokens, 16+ characters                                                                            |
+| `JWT_EXPIRES_IN`               | no       | `1h`                     | Token lifetime: seconds or `15m`, `1h`, `7d`...                                                                           |
+| `STORAGE_ENDPOINT`             | yes      |                          | S3 endpoint, also used in presigned URLs the browser opens (`http://localhost:9000` for MinIO)                            |
+| `STORAGE_REGION`               | no       | `us-east-1`              | S3 region                                                                                                                 |
+| `STORAGE_BUCKET`               | yes      |                          | Bucket of recordings (`video-meet-recordings`, created by `minio-init`)                                                   |
+| `STORAGE_ACCESS_KEY`           | yes      |                          | Storage access key                                                                                                        |
+| `STORAGE_SECRET_KEY`           | yes      |                          | Storage secret key                                                                                                        |
+| `RECORDING_URL_TTL_SECONDS`    | no       | `900`                    | Lifetime of presigned playback and download URLs, 1–900                                                                   |
+| `RECORDING_MAX_SIZE_BYTES`     | no       | `2147483648`             | Largest recording accepted for upload, bytes (2 GiB)                                                                      |
+| `RECORDING_STALE_UPLOAD_HOURS` | no       | `24`                     | Uploads still unfinished after this many hours are dropped by the hourly cleanup, 7–720 (above the 6 h life of part URLs) |
+| `REDIS_URL`                    | no       | `redis://localhost:6379` | Redis of the BullMQ queues (processing, cleanup): `redis[s]://[user:password@]host:port[/db]`                             |
 
 ## Auth API
 
@@ -75,16 +76,20 @@ A completed recording goes `uploaded` → `processing` → `ready` or `failed` b
 - `POST /meetings/:id/recording/retry` (owner only) queues a `failed` recording again: it becomes `uploaded` without its `error` and answers like `GET`; any other status gets `409`, so two retries at once queue it once.
 - `main.ts` enables shutdown hooks, so on `SIGTERM` / `SIGINT` the workers finish the current job and close.
 
+## Cleanup of abandoned uploads
+
+An upload that is never completed or cancelled (the tab was closed, the device went offline) would keep the meeting's recording slot and its parts in the bucket. Every hour the BullMQ job scheduler `stale-upload-cleanup` of the queue `recording-cleanup` runs `CleanUpStaleUploadsCommand`: each recording still `uploading` and created more than `RECORDING_STALE_UPLOAD_HOURS` ago is deleted (only if still `uploading`), then its multipart upload is aborted and any object deleted. Every instance upserts the same scheduler at start, and the scheduler makes one job per run, so the cleanup runs once even with several instances. A storage failure is logged with the key and upload id and does not stop the other recordings. A complete that comes after the row is gone answers `409` and deletes the file it made.
+
 ## Architecture
 
 Modules (`auth`, `users`, `meetings`, `recordings`) follow CQRS with `@nestjs/cqrs`: controllers send commands (writes, actions) and queries (reads) to `CommandBus` / `QueryBus`, and one handler per command or query does the work. Modules talk to each other only through these buses. Conventions: `AGENTS.md`, section CQRS.
 
-| Module       | Commands                                                                                                                                           | Queries                        |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `auth`       | `Register`, `Login`                                                                                                                                |                                |
-| `users`      | `CreateUser`                                                                                                                                       | `GetUserByLogin`, `UsersExist` |
-| `meetings`   | `CreateMeeting`                                                                                                                                    | `GetMeetings`, `GetMeeting`    |
-| `recordings` | `StartRecordingUpload`, `CompleteRecordingUpload`, `DeleteRecording`, `ProcessRecording`, `RecoverRecordingProcessing`, `RetryRecordingProcessing` | `GetRecording`                 |
+| Module       | Commands                                                                                                                                                                  | Queries                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `auth`       | `Register`, `Login`                                                                                                                                                       |                                |
+| `users`      | `CreateUser`                                                                                                                                                              | `GetUserByLogin`, `UsersExist` |
+| `meetings`   | `CreateMeeting`                                                                                                                                                           | `GetMeetings`, `GetMeeting`    |
+| `recordings` | `StartRecordingUpload`, `CompleteRecordingUpload`, `DeleteRecording`, `ProcessRecording`, `RecoverRecordingProcessing`, `RetryRecordingProcessing`, `CleanUpStaleUploads` | `GetRecording`                 |
 
 `storage` is not a CQRS module: `StorageModule` exports `StorageService`, the S3 bucket (MinIO locally, `@aws-sdk/client-s3`), which handlers of other modules inject.
 

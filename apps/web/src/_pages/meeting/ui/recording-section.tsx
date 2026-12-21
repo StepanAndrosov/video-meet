@@ -70,6 +70,7 @@ function RecordingContent({
       if (state.recording) {
         return (
           <RecordingDetails
+            isOwner={isOwner}
             recording={state.recording}
             onUrlsExpired={onUrlsExpired}
             actions={
@@ -86,6 +87,13 @@ function RecordingContent({
                   <ReplaceRecordingButton
                     fileName={state.recording.fileName}
                     meetingId={meetingId}
+                    // Not uploading in this tab (that shows the upload area):
+                    // left unfinished here or elsewhere (FR-19)
+                    mode={
+                      state.recording.status === 'uploading'
+                        ? 'restart'
+                        : 'replace'
+                    }
                     onReplace={onReplace}
                   />
                   <DeleteRecordingButton
@@ -128,6 +136,7 @@ function RecordingContent({
 
 interface RecordingDetailsProps {
   recording: Recording;
+  isOwner: boolean;
   onUrlsExpired: () => void;
   /** The owner's buttons under the recording. */
   actions: ReactNode;
@@ -135,6 +144,7 @@ interface RecordingDetailsProps {
 
 function RecordingDetails({
   recording,
+  isOwner,
   onUrlsExpired,
   actions,
 }: RecordingDetailsProps) {
@@ -162,7 +172,7 @@ function RecordingDetails({
           <StatusChip status={recording.status} />
         </div>
       </div>
-      <StatusNote recording={recording} />
+      <StatusNote isOwner={isOwner} recording={recording} />
       {canPlay && (
         <RecordingPlayer
           key={recording.id}
@@ -199,9 +209,31 @@ function StatusChip({ status }: { status: RecordingStatus }) {
   );
 }
 
-function StatusNote({ recording }: { recording: Recording }) {
+function StatusNote({
+  recording,
+  isOwner,
+}: {
+  recording: Recording;
+  isOwner: boolean;
+}) {
   switch (recording.status) {
     case 'uploading':
+      // The owner's own upload in this tab shows the upload area instead
+      if (isOwner) {
+        return (
+          <Alert className="w-full" status="warning">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>The upload was not finished.</Alert.Title>
+              <Alert.Description>
+                It may still be running in another tab or on another device.
+                Otherwise, start over with the file. Unfinished uploads are
+                removed automatically.
+              </Alert.Description>
+            </Alert.Content>
+          </Alert>
+        );
+      }
       return (
         <p className="text-sm text-muted">
           The file is still being uploaded. It can be played once the upload

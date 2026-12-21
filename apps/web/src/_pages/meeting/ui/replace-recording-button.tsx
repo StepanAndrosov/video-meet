@@ -12,7 +12,27 @@ interface ReplaceRecordingButtonProps {
   fileName: string;
   /** The old recording is gone: upload `file` in its place. */
   onReplace: (file: File) => void;
+  /**
+   * `restart`: "Start over" for an upload that was not finished in this tab
+   * (FR-19); the unfinished upload is dropped instead of a recording.
+   */
+  mode?: 'replace' | 'restart';
 }
+
+const texts = {
+  replace: {
+    button: 'Replace recording',
+    heading: 'Replace the recording?',
+    keep: 'Keep recording',
+    deleteError: 'Could not delete the current recording. Try again.',
+  },
+  restart: {
+    button: 'Start over',
+    heading: 'Start the upload over?',
+    keep: 'Cancel',
+    deleteError: 'Could not drop the unfinished upload. Try again.',
+  },
+} as const;
 
 /**
  * "Replace recording" for the owner (FR-12): choose a file, confirm, then the
@@ -23,7 +43,9 @@ export function ReplaceRecordingButton({
   meetingId,
   fileName,
   onReplace,
+  mode = 'replace',
 }: ReplaceRecordingButtonProps) {
+  const text = texts[mode];
   const input = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -50,7 +72,7 @@ export function ReplaceRecordingButton({
     } catch (cause) {
       // Already gone (deleted in another tab): the new file can go up
       if (!(cause instanceof ApiError && cause.status === 404)) {
-        setError('Could not delete the current recording. Try again.');
+        setError(text.deleteError);
         setIsDeleting(false);
         return;
       }
@@ -65,10 +87,10 @@ export function ReplaceRecordingButton({
     <>
       <Button
         className="min-h-11"
-        variant="secondary"
+        variant={mode === 'restart' ? 'primary' : 'secondary'}
         onPress={() => input.current?.click()}
       >
-        Replace recording
+        {text.button}
       </Button>
       <input
         ref={input}
@@ -101,15 +123,26 @@ export function ReplaceRecordingButton({
           <AlertDialog.Dialog className="sm:max-w-[400px]">
             <AlertDialog.Header>
               <AlertDialog.Icon status="warning" />
-              <AlertDialog.Heading>Replace the recording?</AlertDialog.Heading>
+              <AlertDialog.Heading>{text.heading}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body className="flex flex-col gap-2">
-              <p>
-                <strong className="break-all">{fileName}</strong> will be
-                deleted for everyone in the meeting, and{' '}
-                <strong className="break-all">{chosen?.name}</strong> uploaded
-                instead. This cannot be undone.
-              </p>
+              {mode === 'restart' ? (
+                <p>
+                  The unfinished upload of{' '}
+                  <strong className="break-all">{fileName}</strong> will be
+                  dropped, and{' '}
+                  <strong className="break-all">{chosen?.name}</strong> uploaded
+                  from the start. If it is still uploading in another tab or on
+                  another device, that upload will stop.
+                </p>
+              ) : (
+                <p>
+                  <strong className="break-all">{fileName}</strong> will be
+                  deleted for everyone in the meeting, and{' '}
+                  <strong className="break-all">{chosen?.name}</strong> uploaded
+                  instead. This cannot be undone.
+                </p>
+              )}
               {error && (
                 <p className="text-sm text-danger" role="alert">
                   {error}
@@ -123,7 +156,7 @@ export function ReplaceRecordingButton({
                 slot="close"
                 variant="tertiary"
               >
-                Keep recording
+                {text.keep}
               </Button>
               <Button
                 className="min-h-11"
@@ -134,7 +167,7 @@ export function ReplaceRecordingButton({
                 {({ isPending }) => (
                   <>
                     {isPending && <Spinner color="current" size="sm" />}
-                    Replace recording
+                    {text.button}
                   </>
                 )}
               </Button>
