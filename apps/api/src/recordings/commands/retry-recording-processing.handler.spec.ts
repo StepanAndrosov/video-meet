@@ -19,7 +19,10 @@ describe('RetryRecordingProcessingHandler', () => {
   const findUnique = vi.fn<(args: unknown) => Promise<unknown>>();
   const updateMany = vi.fn<(args: unknown) => Promise<{ count: number }>>();
   const execute = vi.fn<(query: unknown) => Promise<unknown>>();
-  const enqueue = vi.fn<(recordingId: string) => Promise<void>>();
+  const enqueue =
+    vi.fn<
+      (recordingId: string, options?: { retry?: boolean }) => Promise<void>
+    >();
   const handler = new RetryRecordingProcessingHandler(
     {
       meetingRecording: { findUnique, updateMany },
@@ -53,7 +56,7 @@ describe('RetryRecordingProcessingHandler', () => {
       where: { id: 'recording-id', status: 'failed' },
       data: { status: 'uploaded', error: null },
     });
-    expect(enqueue).toHaveBeenCalledWith('recording-id');
+    expect(enqueue).toHaveBeenCalledWith('recording-id', { retry: true });
     expect(updateMany.mock.invocationCallOrder[0]).toBeLessThan(
       enqueue.mock.invocationCallOrder[0],
     );
