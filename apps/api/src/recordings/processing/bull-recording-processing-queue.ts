@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import type { Queue } from 'bullmq';
@@ -20,12 +21,16 @@ export class BullRecordingProcessingQueue extends RecordingProcessingQueue {
     super();
   }
 
-  async enqueue(recordingId: string): Promise<void> {
+  async enqueue(
+    recordingId: string,
+    { retry = false }: { retry?: boolean } = {},
+  ): Promise<void> {
     await this.queue.add(
       PROCESS_RECORDING_JOB,
       { recordingId },
       {
-        jobId: recordingId,
+        // BullMQ job ids may not contain ':'
+        jobId: retry ? `${recordingId}-retry-${randomUUID()}` : recordingId,
         attempts: PROCESSING_ATTEMPTS,
         backoff: { type: 'exponential', delay: 1000 },
         // A finished job is dropped, so the same recording can be queued again

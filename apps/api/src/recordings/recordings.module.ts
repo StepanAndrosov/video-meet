@@ -7,6 +7,7 @@ import { CompleteRecordingUploadHandler } from './commands/complete-recording-up
 import { DeleteRecordingHandler } from './commands/delete-recording.handler.js';
 import { ProcessRecordingHandler } from './commands/process-recording.handler.js';
 import { RecoverRecordingProcessingHandler } from './commands/recover-recording-processing.handler.js';
+import { RetryRecordingProcessingHandler } from './commands/retry-recording-processing.handler.js';
 import { StartRecordingUploadHandler } from './commands/start-recording-upload.handler.js';
 import { BullRecordingProcessingQueue } from './processing/bull-recording-processing-queue.js';
 import { RECORDING_PROCESSING_QUEUE } from './processing/recording-processing.constants.js';
@@ -36,6 +37,7 @@ import { RecordingsController } from './recordings.controller.js';
     DeleteRecordingHandler,
     ProcessRecordingHandler,
     RecoverRecordingProcessingHandler,
+    RetryRecordingProcessingHandler,
     // Handlers inject the abstract classes, never BullMQ or the stub
     {
       provide: RecordingProcessingQueue,

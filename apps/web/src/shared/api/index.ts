@@ -15,7 +15,14 @@ export {
 } from './endpoints/auth';
 export { getMeeting, getMeetings, type Meeting } from './endpoints/meetings';
 export {
+  completeRecordingUpload,
+  deleteRecording,
   getRecording,
+  retryRecordingProcessing,
+  startRecordingUpload,
   type Recording,
   type RecordingStatus,
+  type StartedRecordingUpload,
+  type UploadedPart,
+  type UploadPart,
 } from './endpoints/recordings';

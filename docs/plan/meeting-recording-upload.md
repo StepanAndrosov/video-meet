@@ -22,8 +22,8 @@
 | 3   | Web: список встреч и страница встречи      | FR-17, FR-18                            | —          | Done   | [#2](https://github.com/StepanAndrosov/video-meet/milestone/2) |
 | 4   | Обработка-заглушка на BullMQ               | FR-7, FR-8, FR-9                        | 2          | Done   | [#4](https://github.com/StepanAndrosov/video-meet/milestone/4) |
 | 5   | Web: блок записи (просмотр, статус, опрос) | FR-13, FR-14, FR-16                     | 1, 3       | Done   | [#5](https://github.com/StepanAndrosov/video-meet/milestone/5) |
-| 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Todo   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
-| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Todo   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
+| 6   | Web: загрузка и удаление записи            | FR-2…FR-5 (UI), FR-11 (UI), FR-20       | 2, 5       | Done   | [#6](https://github.com/StepanAndrosov/video-meet/milestone/6) |
+| 7   | Повтор обработки и замена записи           | FR-10, FR-12                            | 4, 6       | Done   | [#7](https://github.com/StepanAndrosov/video-meet/milestone/7) |
 | 8   | Очистка брошенных загрузок                 | FR-19                                   | 2, 4, 6    | Todo   | [#8](https://github.com/StepanAndrosov/video-meet/milestone/8) |
 
 Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7`; `{2, 4, 6} → 8`.
@@ -179,12 +179,13 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
 - **Scope:**
   - Web: `features/upload-recording` — область загрузки (клавиатура, 44×44 px), проверка типа и размера, `PUT` частей по подписанным URL с прогрессом (`XMLHttpRequest`, т. к. `fetch` не даёт прогресс отправки), повтор части до 3 раз, «Отменить» (abort + `DELETE`), «Загрузка прервалась» + «Повторить»/«Отменить», `beforeunload`. Удаление с диалогом подтверждения. Лимит и форматы на клиенте — с комментарием на схему API. Эндпоинты start/complete/delete в `shared/api/endpoints/recordings.ts`.
   - Docs: `apps/web/CLAUDE.md`, `apps/web/README.md` (первый слайс `features`).
+  - Решено при реализации: слайс `features/upload-recording` не создан — его использует одна страница, и Steiger (`fsd/insignificant-slice`) требует слить его со страницей; загрузка живёт в `_pages/meeting` (`model/use-recording-upload.ts`, `model/recording-file.ts`, `lib/put-part.ts`, `ui/recording-upload.tsx`), удаление — `ui/delete-recording-button.tsx`. В `features` её вынесут, когда появится вторая страница. Область загрузки — без новой зависимости: кнопка «Choose file» (HeroUI `Button`, Enter/Space) открывает скрытый `<input type="file">`, перетаскивание — обработчики `drag*` на области. Лимит на клиенте — `NEXT_PUBLIC_RECORDING_MAX_SIZE_BYTES` (по умолчанию 2 ГиБ), равный `RECORDING_MAX_SIZE_BYTES` API; файл без MIME-типа получает тип своего расширения. Части уходят по 3 параллельно, каждая повторяется до 3 раз с паузой 1/2/4 с; запрос старта не прерывается отменой — если отмена пришла во время старта, созданная запись сразу удаляется. «Повторить» после обрыва удаляет незавершённую загрузку (`DELETE`) и начинает заново. Прогресс объявляется скрытой `aria-live`-строкой с шагом 10 %. Когда сфокусированная кнопка исчезает (старт, завершение, отмена, удаление), фокус переходит на заголовок блока «Recording». `AlertDialog` HeroUI по умолчанию не закрывается по Escape — включено явно. `useRecording.update` показывает запись после загрузки или удаления и перезапускает опрос. Playwright-проверка — на настоящих API и MinIO с лимитом 60 МБ через env; обрыв сети — `route.abort` запросов к хранилищу; бакет после отмены проверен через `ListObjectsV2` и `ListMultipartUploads`.
 - **Out of scope:** «Заменить» (фаза 7), брошенные загрузки из другой сессии (фаза 8).
 - **Verification:** lint, `lint:fsd`, typecheck; UI-ревью; Playwright (`browser_file_upload`): загрузка mp4 ~50 МБ до карточки, ошибка `.avi` и слишком большого файла (лимит снижен через env), отмена, обрыв сети (offline в DevTools/route abort), удаление, вид участника — desktop и 375 px. Проверить бакет после отмены (AC-6).
 - **Done when:**
-  - [ ] AC-1, AC-4, AC-5, AC-6, AC-12 (UI) проверены в браузере.
-  - [ ] Загрузку можно пройти с клавиатуры, прогресс объявляется.
-  - [ ] Проверки FSD и UI-ревью пройдены, скриншоты сделаны.
+  - [x] AC-1, AC-4, AC-5, AC-6, AC-12 (UI) проверены в браузере.
+  - [x] Загрузку можно пройти с клавиатуры, прогресс объявляется.
+  - [x] Проверки FSD и UI-ревью пройдены, скриншоты сделаны.
 
 ### Phase 7: Повтор обработки и замена записи
 
@@ -198,10 +199,11 @@ Dependency graph: `1 → 2 → 4`; `{1, 3} → 5`; `{2, 5} → 6`; `{4, 6} → 7
   - #29 Web: «Повторить обработку» и «Заменить»
 - **Scope:**
   - API: `RetryRecordingProcessingCommand` → `POST …/retry` (только владелец, только из `failed`, иначе `409`).
-  - Web: «Повторить обработку» в состоянии `failed`; «Заменить» с подтверждением = `DELETE` + запуск загрузки из `features/upload-recording`.
+  - Web: «Повторить обработку» в состоянии `failed`; «Заменить» с подтверждением = `DELETE` + запуск загрузки фазы 6 (`useRecordingUpload` в `_pages/meeting`).
   - Docs: `apps/api/README.md` (маршрут), web-доки при новых слайсах.
+  - Решено при реализации: переход `failed` → `uploaded` — одним условным `updateMany`, поэтому два одновременных повтора ставят запись в очередь один раз (второй получает `409`); сбой очереди, как и после `complete`, не ошибка ответа — запись ждёт в `uploaded` следующего старта. E2E маршрута — в `recording-processing.e2e-spec.ts` (нужен воркер). Web: `ui/retry-processing-button.tsx` (только в `failed`; `409`/`404` → тихий перезапрос) и `ui/replace-recording-button.tsx`: сначала выбор файла и его проверка (неподходящий файл не удаляет запись), затем подтверждение, `DELETE` и загрузка через `useRecordingUpload` страницы. Если новый файл не начнёт загружаться (например, `429`), старая запись уже удалена — блок показывает область загрузки с ошибкой.
 - **Verification:** unit на handler (успех, `403`, `404`, `409`); e2e на маршрут; Playwright: `failed` → повтор → `ready`, замена — desktop и 375 px; UI-ревью.
-- **Done when:** [ ] AC-11 проверен; [ ] замена оставляет ровно одну запись и один объект; [ ] тесты, lint, UI-ревью пройдены.
+- **Done when:** [x] AC-11 проверен; [x] замена оставляет ровно одну запись и один объект; [x] тесты, lint, UI-ревью пройдены.
 
 ### Phase 8: Очистка брошенных загрузок
 

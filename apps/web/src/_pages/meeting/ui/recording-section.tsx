@@ -1,64 +1,109 @@
 'use client';
 
 import { Alert, Button, Card, Chip, Skeleton } from '@heroui/react';
+import type { ReactNode } from 'react';
 import type { Recording, RecordingStatus } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/date';
 import { formatFileSize } from '@/shared/lib/file-size';
 import type { RecordingState } from '../model/use-recording';
+import { DeleteRecordingButton } from './delete-recording-button';
 import { RecordingPlayer } from './recording-player';
+import { ReplaceRecordingButton } from './replace-recording-button';
+import { RetryProcessingButton } from './retry-processing-button';
 
 interface RecordingSectionProps {
+  meetingId: string;
   state: RecordingState;
   /** The owner and the participants see different empty states. */
   isOwner: boolean;
+  /**
+   * The owner's upload area (`RecordingUpload`), shown instead of
+   * the empty state and, while `isUploading`, instead of the recording.
+   */
+  upload: ReactNode;
+  isUploading: boolean;
   onRetry: () => void;
   /** The player hit expired URLs: ask for new ones. */
   onUrlsExpired: () => void;
+  onDeleted: () => void;
+  /** Processing was queued again: show the returned recording. */
+  onProcessingRetried: (recording: Recording) => void;
+  /** The old recording is deleted: upload `file` in its place. */
+  onReplace: (file: File) => void;
 }
 
-export function RecordingSection({
-  state,
-  isOwner,
-  onRetry,
-  onUrlsExpired,
-}: RecordingSectionProps) {
+export function RecordingSection(props: RecordingSectionProps) {
   return (
     <Card aria-labelledby="recording-heading" className="w-full" role="region">
       <Card.Header>
-        <h2 id="recording-heading" className="text-lg font-semibold">
+        {/* Focus lands here when the button that had it goes away */}
+        <h2
+          id="recording-heading"
+          className="text-lg font-semibold outline-none"
+          tabIndex={-1}
+        >
           Recording
         </h2>
       </Card.Header>
       <Card.Content>
-        <RecordingContent
-          isOwner={isOwner}
-          state={state}
-          onRetry={onRetry}
-          onUrlsExpired={onUrlsExpired}
-        />
+        <RecordingContent {...props} />
       </Card.Content>
     </Card>
   );
 }
 
 function RecordingContent({
+  meetingId,
   state,
   isOwner,
+  upload,
+  isUploading,
   onRetry,
   onUrlsExpired,
+  onDeleted,
+  onProcessingRetried,
+  onReplace,
 }: RecordingSectionProps) {
+  if (isOwner && isUploading) return upload;
   switch (state.status) {
     case 'success':
-      return state.recording ? (
-        <RecordingDetails
-          recording={state.recording}
-          onUrlsExpired={onUrlsExpired}
-        />
+      if (state.recording) {
+        return (
+          <RecordingDetails
+            recording={state.recording}
+            onUrlsExpired={onUrlsExpired}
+            actions={
+              isOwner && (
+                <>
+                  {state.recording.status === 'failed' && (
+                    <RetryProcessingButton
+                      meetingId={meetingId}
+                      // Asks again in the background, as for expired URLs
+                      onOutdated={onUrlsExpired}
+                      onRetried={onProcessingRetried}
+                    />
+                  )}
+                  <ReplaceRecordingButton
+                    fileName={state.recording.fileName}
+                    meetingId={meetingId}
+                    onReplace={onReplace}
+                  />
+                  <DeleteRecordingButton
+                    fileName={state.recording.fileName}
+                    meetingId={meetingId}
+                    onDeleted={onDeleted}
+                  />
+                </>
+              )
+            }
+          />
+        );
+      }
+      return isOwner ? (
+        upload
       ) : (
         <p className="text-sm text-muted">
-          {isOwner
-            ? 'You have not uploaded a recording of this meeting yet.'
-            : 'The recording has not been uploaded yet.'}
+          The recording has not been uploaded yet.
         </p>
       );
     case 'error':
@@ -84,9 +129,15 @@ function RecordingContent({
 interface RecordingDetailsProps {
   recording: Recording;
   onUrlsExpired: () => void;
+  /** The owner's buttons under the recording. */
+  actions: ReactNode;
 }
 
-function RecordingDetails({ recording, onUrlsExpired }: RecordingDetailsProps) {
+function RecordingDetails({
+  recording,
+  onUrlsExpired,
+  actions,
+}: RecordingDetailsProps) {
   const canPlay =
     recording.status !== 'uploading' &&
     recording.status !== 'failed' &&
@@ -119,6 +170,7 @@ function RecordingDetails({ recording, onUrlsExpired }: RecordingDetailsProps) {
           onUrlsExpired={onUrlsExpired}
         />
       )}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
