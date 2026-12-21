@@ -13,4 +13,4 @@ export {
   type AuthTokenResponse,
   type Credentials,
 } from './endpoints/auth';
-export { getMeetings, type Meeting } from './endpoints/meetings';
+export { getMeeting, getMeetings, type Meeting } from './endpoints/meetings';
