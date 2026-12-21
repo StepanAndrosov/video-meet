@@ -15,6 +15,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CompleteRecordingUploadCommand } from './commands/complete-recording-upload.command.js';
 import { DeleteRecordingCommand } from './commands/delete-recording.command.js';
+import { RetryRecordingProcessingCommand } from './commands/retry-recording-processing.command.js';
 import { StartRecordingUploadCommand } from './commands/start-recording-upload.command.js';
 import { GetRecordingQuery } from './queries/get-recording.query.js';
 import {
@@ -71,6 +72,18 @@ export class RecordingsController {
   ): Promise<GetRecordingResponse> {
     return this.commandBus.execute(
       new CompleteRecordingUploadCommand(meetingId, user.sub, parts),
+    );
+  }
+
+  /** Queues a recording whose processing failed again. */
+  @Post('retry')
+  @HttpCode(HttpStatus.OK)
+  retryProcessing(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', { schema: recordingMeetingIdSchema }) meetingId: string,
+  ): Promise<GetRecordingResponse> {
+    return this.commandBus.execute(
+      new RetryRecordingProcessingCommand(meetingId, user.sub),
     );
   }
 

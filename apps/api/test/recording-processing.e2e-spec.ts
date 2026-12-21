@@ -99,7 +99,11 @@ describe('Recording processing (e2e)', () => {
   }
 
   /** A recording row written with Prisma, without going through the API. */
-  async function recordingRow(status: RecordingStatus, size: number) {
+  async function recordingRow(
+    status: RecordingStatus,
+    size: number,
+    error: string | null = null,
+  ) {
     const owner = await registerUser();
     const meetingId = await createdMeeting(owner);
     const id = randomUUID();
@@ -114,9 +118,10 @@ describe('Recording processing (e2e)', () => {
         size,
         storageKey,
         status,
+        error,
       },
     });
-    return { id, storageKey };
+    return { id, storageKey, owner, meetingId };
   }
 
   /** Polls the row until it reaches `ready` or `failed`. */
@@ -206,5 +211,66 @@ describe('Recording processing (e2e)', () => {
     } finally {
       await restarted.close();
     }
+  });
+
+  describe('POST /meetings/:id/recording/retry', () => {
+    const retry = (meetingId: string) =>
+      server().post(`/meetings/${meetingId}/recording/retry`);
+
+    it('processes a failed recording again (AC-11)', async () => {
+      const { id, storageKey, owner, meetingId } = await recordingRow(
+        'failed',
+        CONTENT.length,
+        'Processing could not finish; try again later',
+      );
+      await putObject(storageKey, CONTENT);
+
+      const res = await retry(meetingId).set(auth(owner)).expect(200);
+
+      const { recording } = res.body as {
+        recording: { id: string; status: RecordingStatus; error: unknown };
+      };
+      expect(recording).toMatchObject({ id, error: null });
+      expect(recording.status).not.toBe('failed');
+      expect(await settled(id)).toMatchObject({ status: 'ready', error: null });
+    });
+
+    it('returns 409 when the recording has not failed', async () => {
+      const { owner, meetingId } = await recordingRow('ready', CONTENT.length);
+
+      await retry(meetingId).set(auth(owner)).expect(409);
+    });
+
+    it('lets only the owner retry', async () => {
+      const { id, meetingId } = await recordingRow(
+        'failed',
+        CONTENT.length,
+        'broken',
+      );
+      const participant = await registerUser();
+      await prisma.meetingParticipant.create({
+        data: { meetingId, userId: participant.id },
+      });
+      const stranger = await registerUser();
+
+      await retry(meetingId).set(auth(participant)).expect(403);
+      await retry(meetingId).set(auth(stranger)).expect(404);
+      expect(
+        await prisma.meetingRecording.findUniqueOrThrow({ where: { id } }),
+      ).toMatchObject({ status: 'failed', error: 'broken' });
+    });
+
+    it('returns 404 when the meeting has no recording', async () => {
+      const owner = await registerUser();
+      const meetingId = await createdMeeting(owner);
+
+      await retry(meetingId).set(auth(owner)).expect(404);
+    });
+
+    it('returns 401 without a token and 400 for an id that is not a UUID', async () => {
+      await retry(randomUUID()).expect(401);
+      const owner = await registerUser();
+      await retry('not-a-uuid').set(auth(owner)).expect(400);
+    });
   });
 });
