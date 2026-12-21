@@ -5,9 +5,15 @@ import NextLink from 'next/link';
 import type { Meeting } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/date';
 import { useRequireSession, useSession } from '@/shared/lib/session';
+import { focusRecordingHeading } from '../lib/focus-recording-heading';
 import { useMeeting } from '../model/use-meeting';
 import { useRecording, type RecordingState } from '../model/use-recording';
+import {
+  useRecordingUpload,
+  type RecordingUpload as RecordingUploadModel,
+} from '../model/use-recording-upload';
 import { RecordingSection } from './recording-section';
+import { RecordingUpload } from './recording-upload';
 
 export function MeetingDetails({ id }: { id: string }) {
   // The meeting is requested only once a stored, unexpired token is found.
@@ -15,6 +21,16 @@ export function MeetingDetails({ id }: { id: string }) {
   const { state, retry } = useMeeting(id, isSignedIn);
   // The recording is read by its own request once the meeting is known.
   const recording = useRecording(id, state.status === 'success');
+  const upload = useRecordingUpload(id, {
+    onUploaded: (uploaded) => {
+      recording.update(uploaded);
+      focusRecordingHeading();
+    },
+    onCancelled: () => {
+      recording.update(null);
+      focusRecordingHeading();
+    },
+  });
   const { session, mustSignIn } = useRequireSession(
     state.status === 'unauthorized' ||
       recording.state.status === 'unauthorized',
@@ -31,6 +47,11 @@ export function MeetingDetails({ id }: { id: string }) {
           currentUserId={session.user.sub}
           meeting={state.meeting}
           recording={recording.state}
+          upload={upload}
+          onRecordingDeleted={() => {
+            recording.update(null);
+            focusRecordingHeading();
+          }}
           onRecordingRetry={recording.retry}
           onRecordingUrlsExpired={recording.refresh}
         />
@@ -71,16 +92,20 @@ interface MeetingCardProps {
   meeting: Meeting;
   currentUserId: string;
   recording: RecordingState;
+  upload: RecordingUploadModel;
   onRecordingRetry: () => void;
   onRecordingUrlsExpired: () => void;
+  onRecordingDeleted: () => void;
 }
 
 function MeetingCard({
   meeting,
   currentUserId,
   recording,
+  upload,
   onRecordingRetry,
   onRecordingUrlsExpired,
+  onRecordingDeleted,
 }: MeetingCardProps) {
   return (
     <div className="flex w-full max-w-lg flex-col items-start gap-3">
@@ -130,7 +155,11 @@ function MeetingCard({
       </Card>
       <RecordingSection
         isOwner={meeting.ownerId === currentUserId}
+        isUploading={upload.isActive}
+        meetingId={meeting.id}
         state={recording}
+        upload={<RecordingUpload upload={upload} />}
+        onDeleted={onRecordingDeleted}
         onRetry={onRecordingRetry}
         onUrlsExpired={onRecordingUrlsExpired}
       />

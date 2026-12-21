@@ -130,5 +130,15 @@ export function useRecording(meetingId: string, enabled: boolean) {
   /** Ask again in the background, e.g. for new URLs once the player hit expired ones. */
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { state, retry, refresh };
+  /**
+   * Shows a recording the page already has (after an upload, `null` after a
+   * delete) and asks again from there, so polling follows it.
+   */
+  const update = useCallback((recording: Recording | null) => {
+    loaded.current = true;
+    setState({ status: 'success', recording });
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { state, retry, refresh, update };
 }
