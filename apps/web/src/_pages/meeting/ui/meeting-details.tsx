@@ -6,13 +6,18 @@ import type { Meeting } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/date';
 import { useRequireSession, useSession } from '@/shared/lib/session';
 import { useMeeting } from '../model/use-meeting';
+import { useRecording, type RecordingState } from '../model/use-recording';
+import { RecordingSection } from './recording-section';
 
 export function MeetingDetails({ id }: { id: string }) {
   // The meeting is requested only once a stored, unexpired token is found.
   const isSignedIn = useSession().status === 'authenticated';
   const { state, retry } = useMeeting(id, isSignedIn);
+  // The recording is read by its own request once the meeting is known.
+  const recording = useRecording(id, state.status === 'success');
   const { session, mustSignIn } = useRequireSession(
-    state.status === 'unauthorized',
+    state.status === 'unauthorized' ||
+      recording.state.status === 'unauthorized',
   );
 
   if (session.status !== 'authenticated' || mustSignIn) {
@@ -22,7 +27,13 @@ export function MeetingDetails({ id }: { id: string }) {
   switch (state.status) {
     case 'success':
       return (
-        <MeetingCard currentUserId={session.user.sub} meeting={state.meeting} />
+        <MeetingCard
+          currentUserId={session.user.sub}
+          meeting={state.meeting}
+          recording={recording.state}
+          onRecordingRetry={recording.retry}
+          onRecordingUrlsExpired={recording.refresh}
+        />
       );
     case 'not-found':
       return <MeetingNotFound />;
@@ -59,9 +70,18 @@ function BackToMeetings() {
 interface MeetingCardProps {
   meeting: Meeting;
   currentUserId: string;
+  recording: RecordingState;
+  onRecordingRetry: () => void;
+  onRecordingUrlsExpired: () => void;
 }
 
-function MeetingCard({ meeting, currentUserId }: MeetingCardProps) {
+function MeetingCard({
+  meeting,
+  currentUserId,
+  recording,
+  onRecordingRetry,
+  onRecordingUrlsExpired,
+}: MeetingCardProps) {
   return (
     <div className="flex w-full max-w-lg flex-col items-start gap-3">
       <BackToMeetings />
@@ -108,6 +128,12 @@ function MeetingCard({ meeting, currentUserId }: MeetingCardProps) {
           </section>
         </Card.Content>
       </Card>
+      <RecordingSection
+        isOwner={meeting.ownerId === currentUserId}
+        state={recording}
+        onRetry={onRecordingRetry}
+        onUrlsExpired={onRecordingUrlsExpired}
+      />
     </div>
   );
 }
