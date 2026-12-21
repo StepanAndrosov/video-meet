@@ -1,11 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import { Test, TestingModule } from '@nestjs/testing';
 import request, { Response } from 'supertest';
+import type { Queue } from 'bullmq';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { CleanUpStaleUploadsCommand } from '../src/recordings/commands/clean-up-stale-uploads.command.js';
+import {
+  RECORDING_CLEANUP_QUEUE,
+  STALE_UPLOAD_CLEANUP_SCHEDULER,
+} from '../src/recordings/processing/stale-upload-cleanup.constants.js';
 import { StorageService } from '../src/storage/storage.service.js';
 
 // Needs MinIO from docker-compose.yml with the bucket created by minio-init
@@ -610,6 +618,96 @@ describe('Recordings (e2e)', () => {
       await completeUpload(owner, meetingId, parts).expect(200);
 
       await completeUpload(owner, meetingId, parts).expect(409);
+    });
+
+    describe('cleanup of abandoned uploads', () => {
+      /** An upload started through the API with its first part sent. */
+      async function abandonedUpload() {
+        const owner = await registerUser();
+        const meetingId = await createdMeeting(owner);
+        const file = Buffer.alloc(11 * MiB, 3);
+        const started = await startUpload(owner, meetingId, {
+          fileName: FILE_NAME,
+          mimeType: 'video/mp4',
+          size: file.length,
+        }).expect(201);
+        const body = started.body as StartBody;
+        const [first] = body.upload.parts;
+        const put = await fetch(first.url, {
+          method: 'PUT',
+          body: new Uint8Array(file.subarray(0, body.upload.partSize)),
+        });
+        expect(put.status).toBe(200);
+        const key = `meetings/${meetingId}/${body.recording.id}`;
+        expect(await storage.listMultipartUploads(key)).toHaveLength(1);
+        return { owner, meetingId, id: body.recording.id, key };
+      }
+
+      const hoursAgo = (hours: number) =>
+        new Date(Date.now() - hours * 60 * 60 * 1000);
+
+      it('drops an upload left for more than 24 hours with its parts (AC-17)', async () => {
+        const { owner, meetingId, id, key } = await abandonedUpload();
+        await prisma.meetingRecording.update({
+          where: { id },
+          data: { createdAt: hoursAgo(25) },
+        });
+
+        const dropped = await app
+          .get(CommandBus)
+          .execute(new CleanUpStaleUploadsCommand());
+
+        expect(dropped).toBeGreaterThanOrEqual(1);
+        expect(
+          await prisma.meetingRecording.findUnique({ where: { id } }),
+        ).toBeNull();
+        expect(await storage.listMultipartUploads(key)).toEqual([]);
+        expect(recordingOf(await getRecording(owner, meetingId))).toBeNull();
+      });
+
+      it('keeps a recent upload and a finished recording', async () => {
+        const recent = await abandonedUpload();
+        await prisma.meetingRecording.update({
+          where: { id: recent.id },
+          data: { createdAt: hoursAgo(23) },
+        });
+        const owner = await registerUser();
+        const meetingId = await createdMeeting(owner);
+        const old = await storedRecording(meetingId, owner);
+        await prisma.meetingRecording.update({
+          where: { id: old.id },
+          data: { createdAt: hoursAgo(48) },
+        });
+
+        await app.get(CommandBus).execute(new CleanUpStaleUploadsCommand());
+
+        expect(
+          await prisma.meetingRecording.findUnique({
+            where: { id: recent.id },
+          }),
+        ).toMatchObject({ status: 'uploading' });
+        expect(await storage.listMultipartUploads(recent.key)).toHaveLength(1);
+        expect(
+          await prisma.meetingRecording.findUnique({ where: { id: old.id } }),
+        ).not.toBeNull();
+        await deleteRecording(recent.owner, recent.meetingId).expect(204);
+      });
+
+      it('schedules the cleanup every hour in BullMQ', async () => {
+        const queue = app.get<Queue>(getQueueToken(RECORDING_CLEANUP_QUEUE));
+        // Upserted at bootstrap without awaiting it
+        let scheduler = await queue.getJobScheduler(
+          STALE_UPLOAD_CLEANUP_SCHEDULER,
+        );
+        for (let i = 0; !scheduler && i < 20; i++) {
+          await sleep(100);
+          scheduler = await queue.getJobScheduler(
+            STALE_UPLOAD_CLEANUP_SCHEDULER,
+          );
+        }
+
+        expect(scheduler).toMatchObject({ every: 60 * 60 * 1000 });
+      });
     });
   });
 
