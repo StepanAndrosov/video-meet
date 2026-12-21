@@ -63,6 +63,7 @@ describe('CompleteRecordingUploadHandler', () => {
     >();
   const headObject = vi.fn<(key: string) => Promise<StoredObject | null>>();
   const deleteObject = vi.fn<(key: string) => Promise<void>>();
+  const enqueue = vi.fn<(recordingId: string) => Promise<void>>();
   const handler = new CompleteRecordingUploadHandler(
     {
       meetingRecording: { findUnique, updateMany, deleteMany },
@@ -73,6 +74,7 @@ describe('CompleteRecordingUploadHandler', () => {
       headObject,
       deleteObject,
     } as unknown as StorageService,
+    { enqueue },
   );
   const complete = (userId = OWNER, parts = PARTS) =>
     handler.execute(new CompleteRecordingUploadCommand(MEETING, userId, parts));
@@ -95,9 +97,10 @@ describe('CompleteRecordingUploadHandler', () => {
       .mockReset()
       .mockResolvedValue({ size: SIZE, contentType: 'video/mp4' });
     deleteObject.mockReset().mockResolvedValue();
+    enqueue.mockReset().mockResolvedValue();
   });
 
-  it('completes the upload and marks the recording uploaded', async () => {
+  it('completes the upload, marks the recording uploaded and queues it', async () => {
     await expect(complete()).resolves.toEqual(RESPONSE);
 
     expect(execute).toHaveBeenCalledWith(new GetMeetingQuery(MEETING, OWNER));
@@ -107,10 +110,21 @@ describe('CompleteRecordingUploadHandler', () => {
       where: { id: 'recording-id', status: 'uploading' },
       data: { status: 'uploaded', uploadId: null },
     });
+    expect(enqueue).toHaveBeenCalledWith('recording-id');
+    expect(enqueue.mock.invocationCallOrder[0]).toBeGreaterThan(
+      updateMany.mock.invocationCallOrder[0],
+    );
     expect(execute).toHaveBeenLastCalledWith(
       new GetRecordingQuery(MEETING, OWNER),
     );
     expect(deleteObject).not.toHaveBeenCalled();
+  });
+
+  it('still answers when the queue fails: the recording is queued at the next start', async () => {
+    enqueue.mockRejectedValue(new Error('Redis is down'));
+
+    await expect(complete()).resolves.toEqual(RESPONSE);
+    expect(updateMany).toHaveBeenCalled();
   });
 
   it('passes on the 404 of a meeting the user may not see', async () => {
@@ -199,6 +213,7 @@ describe('CompleteRecordingUploadHandler', () => {
     expect(deleteObject).toHaveBeenCalledWith(KEY);
     expect(deleteMany).toHaveBeenCalledWith({ where: { id: 'recording-id' } });
     expect(updateMany).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it('returns 503 when the storage fails', async () => {
@@ -218,5 +233,6 @@ describe('CompleteRecordingUploadHandler', () => {
 
     await expect(complete()).rejects.toBeInstanceOf(ConflictException);
     expect(deleteObject).toHaveBeenCalledWith(KEY);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 });
