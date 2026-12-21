@@ -106,3 +106,17 @@ export async function deleteRecording(meetingId: string): Promise<void> {
     { method: 'DELETE' },
   );
 }
+
+/**
+ * Queues a recording whose processing failed again (owner only); it becomes
+ * `uploaded`. `409` when the recording is not `failed`.
+ */
+export async function retryRecordingProcessing(
+  meetingId: string,
+): Promise<Recording> {
+  const { recording } = await authRequest<{ recording: Recording }>(
+    `/meetings/${encodeURIComponent(meetingId)}/recording/retry`,
+    { method: 'POST' },
+  );
+  return recording;
+}

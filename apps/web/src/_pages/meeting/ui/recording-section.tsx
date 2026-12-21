@@ -8,6 +8,8 @@ import { formatFileSize } from '@/shared/lib/file-size';
 import type { RecordingState } from '../model/use-recording';
 import { DeleteRecordingButton } from './delete-recording-button';
 import { RecordingPlayer } from './recording-player';
+import { ReplaceRecordingButton } from './replace-recording-button';
+import { RetryProcessingButton } from './retry-processing-button';
 
 interface RecordingSectionProps {
   meetingId: string;
@@ -24,6 +26,10 @@ interface RecordingSectionProps {
   /** The player hit expired URLs: ask for new ones. */
   onUrlsExpired: () => void;
   onDeleted: () => void;
+  /** Processing was queued again: show the returned recording. */
+  onProcessingRetried: (recording: Recording) => void;
+  /** The old recording is deleted: upload `file` in its place. */
+  onReplace: (file: File) => void;
 }
 
 export function RecordingSection(props: RecordingSectionProps) {
@@ -55,6 +61,8 @@ function RecordingContent({
   onRetry,
   onUrlsExpired,
   onDeleted,
+  onProcessingRetried,
+  onReplace,
 }: RecordingSectionProps) {
   if (isOwner && isUploading) return upload;
   switch (state.status) {
@@ -66,11 +74,26 @@ function RecordingContent({
             onUrlsExpired={onUrlsExpired}
             actions={
               isOwner && (
-                <DeleteRecordingButton
-                  fileName={state.recording.fileName}
-                  meetingId={meetingId}
-                  onDeleted={onDeleted}
-                />
+                <>
+                  {state.recording.status === 'failed' && (
+                    <RetryProcessingButton
+                      meetingId={meetingId}
+                      // Asks again in the background, as for expired URLs
+                      onOutdated={onUrlsExpired}
+                      onRetried={onProcessingRetried}
+                    />
+                  )}
+                  <ReplaceRecordingButton
+                    fileName={state.recording.fileName}
+                    meetingId={meetingId}
+                    onReplace={onReplace}
+                  />
+                  <DeleteRecordingButton
+                    fileName={state.recording.fileName}
+                    meetingId={meetingId}
+                    onDeleted={onDeleted}
+                  />
+                </>
               )
             }
           />

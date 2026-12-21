@@ -18,6 +18,7 @@ export {
   completeRecordingUpload,
   deleteRecording,
   getRecording,
+  retryRecordingProcessing,
   startRecordingUpload,
   type Recording,
   type RecordingStatus,

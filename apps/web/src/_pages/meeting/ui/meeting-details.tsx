@@ -2,7 +2,7 @@
 
 import { Alert, Button, Card, Skeleton, buttonVariants } from '@heroui/react';
 import NextLink from 'next/link';
-import type { Meeting } from '@/shared/api';
+import type { Meeting, Recording } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/date';
 import { useRequireSession, useSession } from '@/shared/lib/session';
 import { focusRecordingHeading } from '../lib/focus-recording-heading';
@@ -52,7 +52,15 @@ export function MeetingDetails({ id }: { id: string }) {
             recording.update(null);
             focusRecordingHeading();
           }}
+          onRecordingReplace={(file) => {
+            recording.update(null);
+            upload.upload(file);
+          }}
           onRecordingRetry={recording.retry}
+          onRecordingProcessingRetried={(retried) => {
+            recording.update(retried);
+            focusRecordingHeading();
+          }}
           onRecordingUrlsExpired={recording.refresh}
         />
       );
@@ -96,6 +104,8 @@ interface MeetingCardProps {
   onRecordingRetry: () => void;
   onRecordingUrlsExpired: () => void;
   onRecordingDeleted: () => void;
+  onRecordingProcessingRetried: (recording: Recording) => void;
+  onRecordingReplace: (file: File) => void;
 }
 
 function MeetingCard({
@@ -106,6 +116,8 @@ function MeetingCard({
   onRecordingRetry,
   onRecordingUrlsExpired,
   onRecordingDeleted,
+  onRecordingProcessingRetried,
+  onRecordingReplace,
 }: MeetingCardProps) {
   return (
     <div className="flex w-full max-w-lg flex-col items-start gap-3">
@@ -160,6 +172,8 @@ function MeetingCard({
         state={recording}
         upload={<RecordingUpload upload={upload} />}
         onDeleted={onRecordingDeleted}
+        onProcessingRetried={onRecordingProcessingRetried}
+        onReplace={onRecordingReplace}
         onRetry={onRecordingRetry}
         onUrlsExpired={onRecordingUrlsExpired}
       />
