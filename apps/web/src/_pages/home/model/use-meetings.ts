@@ -1,25 +1,23 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, getMeetings } from '@/shared/api';
+import { ApiError, getMeetings, type Meeting } from '@/shared/api';
 
-export type MeetingsCount =
+export type MeetingsState =
   | { status: 'loading' }
-  | { status: 'success'; count: number }
+  | { status: 'success'; meetings: Meeting[] }
   | { status: 'error' }
   | { status: 'unauthorized' };
 
-export function useMeetingsCount(enabled: boolean) {
-  const [state, setState] = useState<MeetingsCount>({ status: 'loading' });
+export function useMeetings(enabled: boolean) {
+  const [state, setState] = useState<MeetingsState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     getMeetings(controller.signal)
-      .then((meetings) =>
-        setState({ status: 'success', count: meetings.length }),
-      )
+      .then((meetings) => setState({ status: 'success', meetings }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setState(

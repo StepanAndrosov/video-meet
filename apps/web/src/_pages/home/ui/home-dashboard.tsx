@@ -1,44 +1,24 @@
 'use client';
 
 import { Alert, Button, Card, Skeleton } from '@heroui/react';
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-import { clearAccessToken } from '@/shared/api';
-import { useMeetingsCount } from '../model/use-meetings-count';
-import { useSession } from '../model/use-session';
-
-const meetingsPlural = new Intl.PluralRules('en');
-
-function formatMeetings(count: number): string {
-  return `${count} ${meetingsPlural.select(count) === 'one' ? 'meeting' : 'meetings'}`;
-}
+import { useRequireSession, useSession } from '@/shared/lib/session';
+import { useMeetings } from '../model/use-meetings';
+import { MeetingList } from './meeting-list';
 
 export function HomeDashboard() {
-  const router = useRouter();
-  const session = useSession();
-  const isAuthenticated = session.status === 'authenticated';
-  const { state: meetings, retry } = useMeetingsCount(isAuthenticated);
+  // Meetings are requested only once a stored, unexpired token is found.
+  const isSignedIn = useSession().status === 'authenticated';
+  const { state: meetings, retry } = useMeetings(isSignedIn);
+  const { session, mustSignIn, signOut } = useRequireSession(
+    meetings.status === 'unauthorized',
+  );
 
-  // No token, an expired one, or one the API rejects: back to sign in.
-  const mustSignIn =
-    session.status === 'anonymous' || meetings.status === 'unauthorized';
-  useEffect(() => {
-    if (!mustSignIn) return;
-    clearAccessToken();
-    router.replace('/login');
-  }, [mustSignIn, router]);
-
-  function handleLogout() {
-    clearAccessToken();
-    router.replace('/login');
-  }
-
-  if (!isAuthenticated || mustSignIn) {
+  if (session.status !== 'authenticated' || mustSignIn) {
     return <DashboardSkeleton />;
   }
 
   return (
-    <Card className="w-full max-w-md">
+    <Card className="w-full max-w-lg">
       <Card.Header>
         <Card.Title className="text-xl wrap-break-word">
           Welcome, {session.user.login}
@@ -49,20 +29,20 @@ export function HomeDashboard() {
       </Card.Header>
       <Card.Content className="flex flex-col gap-4">
         <section
-          aria-labelledby="meetings-count-label"
-          aria-live="polite"
+          aria-labelledby="meetings-heading"
           aria-busy={meetings.status === 'loading'}
-          className="rounded-xl bg-surface-secondary p-4"
+          className="flex flex-col gap-3"
         >
-          <p id="meetings-count-label" className="text-sm text-muted">
+          <h2 id="meetings-heading" className="text-base font-semibold">
             Your meetings
-          </p>
+          </h2>
           {meetings.status === 'success' ? (
-            <p className="text-3xl font-semibold tabular-nums">
-              {formatMeetings(meetings.count)}
-            </p>
+            <MeetingList
+              currentUserId={session.user.sub}
+              meetings={meetings.meetings}
+            />
           ) : meetings.status === 'error' ? (
-            <Alert className="mt-2" role="alert" status="danger">
+            <Alert role="alert" status="danger">
               <Alert.Indicator />
               <Alert.Content>
                 <Alert.Title>Could not load your meetings.</Alert.Title>
@@ -72,7 +52,7 @@ export function HomeDashboard() {
               </Button>
             </Alert>
           ) : (
-            <Skeleton className="mt-2 h-9 w-32 rounded-lg" />
+            <MeetingListSkeleton />
           )}
         </section>
         <Button fullWidth size="lg">
@@ -80,7 +60,7 @@ export function HomeDashboard() {
         </Button>
       </Card.Content>
       <Card.Footer className="justify-end">
-        <Button size="lg" variant="tertiary" onPress={handleLogout}>
+        <Button size="lg" variant="tertiary" onPress={signOut}>
           Sign out
         </Button>
       </Card.Footer>
@@ -88,15 +68,25 @@ export function HomeDashboard() {
   );
 }
 
+function MeetingListSkeleton() {
+  return (
+    <div aria-label="Loading meetings" className="flex flex-col gap-2">
+      <Skeleton className="h-16 w-full rounded-xl" />
+      <Skeleton className="h-16 w-full rounded-xl" />
+    </div>
+  );
+}
+
 function DashboardSkeleton() {
   return (
-    <Card aria-busy="true" aria-label="Loading" className="w-full max-w-md">
+    <Card aria-busy="true" aria-label="Loading" className="w-full max-w-lg">
       <Card.Header className="gap-2">
         <Skeleton className="h-7 w-2/3 rounded-lg" />
         <Skeleton className="h-4 w-full rounded-lg" />
       </Card.Header>
       <Card.Content className="flex flex-col gap-4">
-        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-6 w-32 rounded-lg" />
+        <MeetingListSkeleton />
         <Skeleton className="h-10 w-full rounded-full" />
       </Card.Content>
     </Card>

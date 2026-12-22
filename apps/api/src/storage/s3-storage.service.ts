@@ -19,7 +19,9 @@ import {
 } from '@nestjs/common';
 import { contentDisposition } from './content-disposition.js';
 import {
+  MultipartUploadRejectedError,
   type MultipartUploadInfo,
+  type PartToSign,
   type SignDownloadOptions,
   type SignedPart,
   StorageService,
@@ -82,12 +84,12 @@ export class S3StorageService extends StorageService {
   signUploadParts(
     key: string,
     uploadId: string,
-    partNumbers: number[],
+    parts: PartToSign[],
     ttl: number,
   ): Promise<SignedPart[]> {
     return this.call('sign upload parts', () =>
       Promise.all(
-        partNumbers.map(async (partNumber) => ({
+        parts.map(async ({ partNumber, size }) => ({
           partNumber,
           url: await getSignedUrl(
             this.s3,
@@ -96,6 +98,8 @@ export class S3StorageService extends StorageService {
               Key: key,
               UploadId: uploadId,
               PartNumber: partNumber,
+              // Signed: a body of another size gets 403
+              ContentLength: size,
             }),
             { expiresIn: ttl },
           ),
@@ -110,21 +114,31 @@ export class S3StorageService extends StorageService {
     parts: UploadedPart[],
   ): Promise<void> {
     return this.call('complete multipart upload', async () => {
-      await this.s3.send(
-        new CompleteMultipartUploadCommand({
-          Bucket: this.bucket,
-          Key: key,
-          UploadId: uploadId,
-          MultipartUpload: {
-            Parts: [...parts]
-              .sort((a, b) => a.partNumber - b.partNumber)
-              .map(({ partNumber, etag }) => ({
-                PartNumber: partNumber,
-                ETag: etag,
-              })),
-          },
-        }),
-      );
+      try {
+        await this.s3.send(
+          new CompleteMultipartUploadCommand({
+            Bucket: this.bucket,
+            Key: key,
+            UploadId: uploadId,
+            MultipartUpload: {
+              Parts: [...parts]
+                .sort((a, b) => a.partNumber - b.partNumber)
+                .map(({ partNumber, etag }) => ({
+                  PartNumber: partNumber,
+                  ETag: etag,
+                })),
+            },
+          }),
+        );
+      } catch (error) {
+        if (INVALID_PARTS_ERRORS.some((name) => isS3Error(error, name))) {
+          throw new MultipartUploadRejectedError('invalid-parts');
+        }
+        if (isS3Error(error, 'NoSuchUpload')) {
+          throw new MultipartUploadRejectedError('no-such-upload');
+        }
+        throw error;
+      }
     });
   }
 
@@ -203,6 +217,9 @@ export class S3StorageService extends StorageService {
     try {
       return await run();
     } catch (error) {
+      if (error instanceof MultipartUploadRejectedError) {
+        throw error;
+      }
       this.logger.error(
         `Storage operation "${operation}" failed`,
         error instanceof Error ? error.stack : String(error),
@@ -211,6 +228,13 @@ export class S3StorageService extends StorageService {
     }
   }
 }
+
+/** What S3 answers when the parts sent to complete do not fit the upload. */
+const INVALID_PARTS_ERRORS = [
+  'InvalidPart',
+  'InvalidPartOrder',
+  'EntityTooSmall',
+];
 
 function isS3Error(error: unknown, name: string): boolean {
   return error instanceof S3ServiceException && error.name === name;

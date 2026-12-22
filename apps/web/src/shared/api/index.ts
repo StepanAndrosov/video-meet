@@ -13,4 +13,16 @@ export {
   type AuthTokenResponse,
   type Credentials,
 } from './endpoints/auth';
-export { getMeetings, type Meeting } from './endpoints/meetings';
+export { getMeeting, getMeetings, type Meeting } from './endpoints/meetings';
+export {
+  completeRecordingUpload,
+  deleteRecording,
+  getRecording,
+  retryRecordingProcessing,
+  startRecordingUpload,
+  type Recording,
+  type RecordingStatus,
+  type StartedRecordingUpload,
+  type UploadedPart,
+  type UploadPart,
+} from './endpoints/recordings';
