@@ -41,7 +41,7 @@ Every route needs `Authorization: Bearer <accessToken>`, otherwise `401`; also `
 | `GET /users/me`   |            | `200` profile |                    |
 | `PATCH /users/me` | `{ name }` | `200` profile | `400` invalid body |
 
-A profile is `{ id, login, name }` of the current user, who is taken from the token: an id in the body is ignored. `name` is the display name, up to 64 characters (trimmed; Unicode code points, so an emoji like 😀 counts as one), without line breaks and control characters, not unique. An empty string clears it; `name` is `null` when not set, and clients show the login instead.
+A profile is `{ id, login, name }` of the current user, who is taken from the token: an id in the body is ignored. `name` is the display name, up to 64 characters (trimmed; Unicode code points, so an emoji like 😀 counts as one), without line breaks, control characters and bidirectional formatting (U+202A–U+202E, U+2066–U+2069), not only of invisible characters, not unique. An empty string clears it; `name` is `null` when not set, and clients show the login instead.
 
 ## Meetings API
 

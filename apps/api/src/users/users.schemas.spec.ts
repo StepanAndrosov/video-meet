@@ -8,6 +8,7 @@ describe('updateProfileSchema', () => {
     ['accepts 64 characters', 'a'.repeat(64), 'a'.repeat(64)],
     ['counts an emoji as one character', '😀'.repeat(64), '😀'.repeat(64)],
     ['counts the length after trimming', ` ${'a'.repeat(64)} `, 'a'.repeat(64)],
+    ['accepts an emoji joined by U+200D', '👩\u200d💻', '👩\u200d💻'],
     ['accepts an empty name', '', ''],
     ['turns a name of spaces into an empty one', '   ', ''],
   ])('%s', (_case, name, expected) => {
@@ -22,6 +23,10 @@ describe('updateProfileSchema', () => {
     ['a Unicode line separator', 'Anna\u2028Petrova'],
     ['a tab', 'Anna\tPetrova'],
     ['a null character', 'Anna\u0000'],
+    ['only a zero-width space', '\u200b'],
+    ['only invisible characters and spaces', '\u200d \u2060'],
+    ['a right-to-left override', 'Anna\u202ePetrova'],
+    ['a directional isolate', 'Anna\u2066Petrova'],
     ['a missing value', undefined],
     ['a number', 123],
   ])('rejects %s', (_case, name) => {
