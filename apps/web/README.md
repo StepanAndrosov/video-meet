@@ -8,11 +8,12 @@ npm run build  # production build
 npm run start  # serve production build
 npm run lint   # ESLint (eslint-config-next)
 npm run lint:fsd  # Steiger: Feature-Sliced Design rules
+npm test       # unit tests (Vitest)
 ```
 
 ## Structure
 
-Feature-Sliced Design: Next.js routes in `app/` re-export pages from `src/` layers (`_app`, `_pages`, `shared`; `widgets`, `features`, `entities` when needed). Rules: `.claude/skills/fsd/SKILL.md`.
+Feature-Sliced Design: Next.js routes in `app/` re-export pages from `src/` layers (`_app`, `_pages`, `entities`, `shared`; `widgets`, `features` when needed). Rules: `.claude/skills/fsd/SKILL.md`.
 
 ## Environment
 

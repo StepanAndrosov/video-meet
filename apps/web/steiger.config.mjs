@@ -13,4 +13,10 @@ export default defineConfig([
       'fsd/no-cross-imports': 'error',
     },
   },
+  {
+    // The slice comes before its users: the profile (#45) and home (#46) pages.
+    // Remove this block once both import it.
+    files: ['./src/entities/user/**'],
+    rules: { 'fsd/insignificant-slice': 'warn' },
+  },
 ]);

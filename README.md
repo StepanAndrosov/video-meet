@@ -39,7 +39,7 @@ npm run dev:api      # only api
 - `npm run build` — build all apps
 - `npm run lint` / `npm run lint:fix` — ESLint in all apps
 - `npm run typecheck` — TypeScript check in all apps
-- `npm test` — unit tests in all apps (only the API has tests; its e2e suite is `npm run test:e2e -w @video-meet/api`, see `apps/api/README.md`)
+- `npm test` — unit tests in all apps (Vitest; the API's e2e suite is `npm run test:e2e -w @video-meet/api`, see `apps/api/README.md`)
 - `npm run format` / `npm run format:check` — Prettier for the whole repo
 - `npm run db:up` / `npm run db:down` — start all services (Postgres, MinIO, Redis) and wait until they are healthy and the bucket is set up / stop them; `db:down` keeps the data, `docker compose down -v` deletes it
 - `npm run db:logs` / `npm run storage:logs` / `npm run redis:logs` — tail logs of Postgres / MinIO and the bucket setup / Redis
