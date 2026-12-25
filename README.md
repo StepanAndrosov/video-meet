@@ -49,6 +49,10 @@ npm run dev:api      # only api
 
 [Husky](https://typicode.github.io/husky/) installs the hooks on `npm install` (`prepare` script). `.husky/pre-commit` runs `npm run lint` and `npm test`; a failure aborts the commit. Skip it once with `git commit --no-verify`.
 
+## Issue loop (Claude Code)
+
+`.claude/hooks/stop.js` is a Claude Code `Stop` hook (enabled in `.claude/settings.json`): while the milestone has open issues, it does not let Claude stop and hands it the next issue, lowest number first. It needs an authenticated `gh`. `.claude/ralph.config.json` sets the exact `milestone` title (empty: the loop is off), an optional `branch` (empty: the current one) and the `prompt`. `maxIterations` limits the issues handed out per session (a repeated attempt counts too) and `maxTurns` the model responses since the first of them; both are optional and checked only when Claude is about to stop, so an issue in progress is not cut off. When the last issue is closed, the hook asks Claude to push the branch and open a pull request into `baseBranch` (optional, `dev` by default), unless one is already open; the limits do not apply to this step. The loop also ends after 3 attempts at the same issue, or on an error. It affects every Claude Code session in the repo.
+
 ## Database
 
 Credentials default to `video_meet` / `video_meet`, database `video_meet`:
