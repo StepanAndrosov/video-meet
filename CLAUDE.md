@@ -39,3 +39,8 @@ Rules:
 - Fix statements the change made false (stale paths, removed commands, "not a dependency yet" notes) rather than only appending.
 - Keep docs short and factual: describe what exists, not plans.
 - Do not edit the generated block between `<!-- BEGIN:nextjs-agent-rules -->` and `<!-- END:nextjs-agent-rules -->` in `apps/web/AGENTS.md`.
+
+## Test user
+
+Login: admin
+Password: admin123
