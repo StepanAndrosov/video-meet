@@ -1,7 +1,7 @@
 // Stop hook ("ralph" loop): while the milestone from .claude/ralph.config.json has
 // open issues, Claude is not allowed to stop and gets the next issue to implement.
 // When all of them are closed, Claude is asked to open a pull request. The hook only
-// reads GitHub. An empty `milestone` turns the loop off.
+// reads GitHub. The loop runs only with `active: true` and a `milestone`.
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -99,6 +99,7 @@ function finish(sessionId, state, { milestone, branch, baseBranch }) {
 
 function main() {
   const {
+    active = false,
     milestone,
     branch,
     baseBranch = 'dev',
@@ -107,7 +108,7 @@ function main() {
     maxIterations = Infinity,
     maxTurns = Infinity,
   } = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
-  if (!milestone) return;
+  if (!active || !milestone) return;
 
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
   // A running subagent wakes Claude up by itself when it finishes.
