@@ -1,8 +1,7 @@
 {
   "permissions": {
     "allow": [
-      "Edit(apps/api/**)",
-      "Edit(apps/web/**)",
+      "Edit(apps/**)",
       "Bash(npm run *)",
       "Bash(npm test *)",
       "Bash(git switch *)",
@@ -11,8 +10,10 @@
       "Bash(gh issue view *)",
       "Bash(gh issue close *)",
       "Bash(gh issue comment *)",
-      "Bash(docker compose ps *)"
-    ]
+      "Bash(docker compose ps *)",
+      "mcp__playwright__*"
+    ],
+    "deny": ["mcp__playwright__browser_run_code_unsafe"]
   },
   "hooks": {
     "Stop": [
