@@ -1,0 +1,8 @@
+{
+  "active": false,
+  "milestone": "Профиль пользователя · 1. Профиль и имя",
+  "maxIterations": 10,
+  "maxTurns": 50,
+  "branch": "feat/profile-name",
+  "prompt": "Прочитай .claude/ralph.md м следуй правилам. Возьми следующую открытыю issue из milestone '{milestone}' и реализуй его в {branch}."
+}

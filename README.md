@@ -39,7 +39,7 @@ npm run dev:api      # only api
 - `npm run build` — build all apps
 - `npm run lint` / `npm run lint:fix` — ESLint in all apps
 - `npm run typecheck` — TypeScript check in all apps
-- `npm test` — unit tests in all apps (only the API has tests; its e2e suite is `npm run test:e2e -w @video-meet/api`, see `apps/api/README.md`)
+- `npm test` — unit tests in all apps (Vitest; the API's e2e suite is `npm run test:e2e -w @video-meet/api`, see `apps/api/README.md`)
 - `npm run format` / `npm run format:check` — Prettier for the whole repo
 - `npm run db:up` / `npm run db:down` — start all services (Postgres, MinIO, Redis) and wait until they are healthy and the bucket is set up / stop them; `db:down` keeps the data, `docker compose down -v` deletes it
 - `npm run db:logs` / `npm run storage:logs` / `npm run redis:logs` — tail logs of Postgres / MinIO and the bucket setup / Redis
@@ -48,6 +48,12 @@ npm run dev:api      # only api
 ## Git hooks
 
 [Husky](https://typicode.github.io/husky/) installs the hooks on `npm install` (`prepare` script). `.husky/pre-commit` runs `npm run lint` and `npm test`; a failure aborts the commit. Skip it once with `git commit --no-verify`.
+
+## Issue loop (Claude Code)
+
+`.claude/hooks/stop.js` is a Claude Code `Stop` hook (enabled in `.claude/settings.json`): while the milestone has open issues, it does not let Claude stop and hands it the next issue, lowest number first. It needs an authenticated `gh`. `.claude/ralph.config.json` turns the loop on with `active: true` (off by default: the hook exits at once, without calling GitHub) and sets the exact `milestone` title (required), an optional `branch` (empty: the current one) and the `prompt`. `maxIterations` limits the issues handed out per session (a repeated attempt counts too) and `maxTurns` the model responses since the first of them; both are optional and checked only when Claude is about to stop, so an issue in progress is not cut off. When the last issue is closed, the hook asks Claude to push the branch and open a pull request into `baseBranch` (optional, `dev` by default), unless one is already open; the limits do not apply to this step. The loop also ends after 3 attempts at the same issue, or on an error. It affects only sessions started by the script below, which sets `RALPH_LOOP=1`; other Claude Code sessions in the repo stop as usual.
+
+Start the loop with `node .claude/ralph-start.js`: it opens Claude Code with the `prompt` from the config (`{milestone}` and `{branch}` filled in) and exits with an error if `active` is off. Extra arguments are passed to `claude`, e.g. `--permission-mode auto`.
 
 ## Database
 

@@ -26,3 +26,4 @@ export {
   type UploadedPart,
   type UploadPart,
 } from './endpoints/recordings';
+export { getProfile, updateProfile, type Profile } from './endpoints/users';
