@@ -23,6 +23,9 @@ describe('getInitials', () => {
     // One visible character may take several code units
     ['😀 Smith', '😀S'],
     ['И\u0306ван Петров', 'И\u0306П'],
+    // Invisible characters come along with pasted text
+    ['\u200bAnna Smith', 'AS'],
+    ['\u200b Anna Smith', 'AS'],
   ])('of the name %j are %j', (name, initials) => {
     expect(getInitials({ login: 'user', name })).toBe(initials);
   });

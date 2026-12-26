@@ -16,7 +16,12 @@ export async function request<T>(path: string, init: RequestInit): Promise<T> {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init.headers },
   });
-  const body: unknown = await response.json().catch(() => null);
+  const body: unknown = await response.json().catch((error: unknown) => {
+    // An empty body is fine; one cut off by an abort or a lost connection is
+    // not a result. The status of a failed response matters more than its body.
+    if (response.ok && !(error instanceof SyntaxError)) throw error;
+    return null;
+  });
   if (!response.ok) {
     const message =
       body && typeof body === 'object' && 'message' in body

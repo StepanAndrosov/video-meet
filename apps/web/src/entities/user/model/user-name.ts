@@ -11,16 +11,26 @@ export function getDisplayName({ login, name }: UserName): string {
 
 /** First letters of the first two words of the name or, without it, of the login. */
 export function getInitials({ login, name }: UserName): string {
-  const words = name?.trim() ? name.trim().split(/\s+/).slice(0, 2) : [login];
+  const words = name?.trim() ? name.trim().split(/\s+/) : [login];
 
-  return words.map(getFirstLetter).join('').toUpperCase();
+  return words
+    .map(getFirstLetter)
+    .filter((letter) => letter !== '')
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
 }
 
 // By visible characters: `word[0]` would cut an emoji or drop a combining mark
 const segmenter = new Intl.Segmenter();
 
-function getFirstLetter(word: string): string {
-  const [first] = segmenter.segment(word);
+// The API allows invisible characters next to visible ones
+const VISIBLE_CHARACTER = /[^\p{Default_Ignorable_Code_Point}\p{C}]/u;
 
-  return first?.segment ?? '';
+/** Empty when the word has no visible characters. */
+function getFirstLetter(word: string): string {
+  for (const { segment } of segmenter.segment(word)) {
+    if (VISIBLE_CHARACTER.test(segment)) return segment;
+  }
+  return '';
 }
