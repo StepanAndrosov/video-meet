@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FreshOnVisit } from './fresh-on-visit';
 import { LoginForm } from './login-form';
 
 export const loginMetadata: Metadata = {
@@ -8,7 +9,9 @@ export const loginMetadata: Metadata = {
 export function LoginPage() {
   return (
     <main className="flex flex-1 items-center justify-center p-6">
-      <LoginForm />
+      <FreshOnVisit>
+        <LoginForm />
+      </FreshOnVisit>
     </main>
   );
 }

@@ -9,16 +9,24 @@ export interface AuthTokenResponse {
   accessToken: string;
 }
 
-export function register(credentials: Credentials): Promise<AuthTokenResponse> {
+export function register(
+  credentials: Credentials,
+  signal?: AbortSignal,
+): Promise<AuthTokenResponse> {
   return request('/auth/register', {
     method: 'POST',
     body: JSON.stringify(credentials),
+    signal,
   });
 }
 
-export function login(credentials: Credentials): Promise<AuthTokenResponse> {
+export function login(
+  credentials: Credentials,
+  signal?: AbortSignal,
+): Promise<AuthTokenResponse> {
   return request('/auth/login', {
     method: 'POST',
     body: JSON.stringify(credentials),
+    signal,
   });
 }

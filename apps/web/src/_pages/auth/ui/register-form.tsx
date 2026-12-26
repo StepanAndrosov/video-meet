@@ -16,6 +16,7 @@ import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type SyntheticEvent, useState } from 'react';
 import { ApiError, register, saveAccessToken } from '@/shared/api';
+import { useLeaveSignal } from '../lib/use-leave-signal';
 import {
   LOGIN_MAX,
   LOGIN_MIN,
@@ -30,6 +31,7 @@ type FieldErrors = Partial<Record<'login' | 'password', string>>;
 
 export function RegisterForm() {
   const router = useRouter();
+  const getLeaveSignal = useLeaveSignal();
   const [password, setPassword] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -44,7 +46,10 @@ export function RegisterForm() {
     setFieldErrors({});
     setFormError(null);
     try {
-      const { accessToken } = await register({ login, password });
+      const { accessToken } = await register(
+        { login, password },
+        getLeaveSignal(),
+      );
       saveAccessToken(accessToken);
       router.replace('/');
     } catch (error) {

@@ -32,6 +32,17 @@ Copy `.env.example` to `.env`. The app (`@nestjs/config`, validated in `src/conf
 
 Register: `login` 3–64 characters (trimmed), `password` 8–128. The token's payload is `{ sub: <user id>, login }`.
 
+## Users API
+
+Every route needs `Authorization: Bearer <accessToken>`, otherwise `401`; also `401` when the token's user no longer exists.
+
+| Route             | Body       | Success       | Errors             |
+| ----------------- | ---------- | ------------- | ------------------ |
+| `GET /users/me`   |            | `200` profile |                    |
+| `PATCH /users/me` | `{ name }` | `200` profile | `400` invalid body |
+
+A profile is `{ id, login, name }` of the current user, who is taken from the token: an id in the body is ignored. `name` is the display name, up to 64 characters (trimmed; Unicode code points, so an emoji like 😀 counts as one), without line breaks, control characters and bidirectional formatting (U+202A–U+202E, U+2066–U+2069), not only of invisible characters, not unique. An empty string clears it; `name` is `null` when not set, and clients show the login instead.
+
 ## Meetings API
 
 Every route needs `Authorization: Bearer <accessToken>`, otherwise `401`.
@@ -84,12 +95,12 @@ An upload that is never completed or cancelled (the tab was closed, the device w
 
 Modules (`auth`, `users`, `meetings`, `recordings`) follow CQRS with `@nestjs/cqrs`: controllers send commands (writes, actions) and queries (reads) to `CommandBus` / `QueryBus`, and one handler per command or query does the work. Modules talk to each other only through these buses. Conventions: `AGENTS.md`, section CQRS.
 
-| Module       | Commands                                                                                                                                                                  | Queries                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `auth`       | `Register`, `Login`                                                                                                                                                       |                                |
-| `users`      | `CreateUser`                                                                                                                                                              | `GetUserByLogin`, `UsersExist` |
-| `meetings`   | `CreateMeeting`                                                                                                                                                           | `GetMeetings`, `GetMeeting`    |
-| `recordings` | `StartRecordingUpload`, `CompleteRecordingUpload`, `DeleteRecording`, `ProcessRecording`, `RecoverRecordingProcessing`, `RetryRecordingProcessing`, `CleanUpStaleUploads` | `GetRecording`                 |
+| Module       | Commands                                                                                                                                                                  | Queries                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `auth`       | `Register`, `Login`                                                                                                                                                       |                                              |
+| `users`      | `CreateUser`, `UpdateProfile`                                                                                                                                             | `GetProfile`, `GetUserByLogin`, `UsersExist` |
+| `meetings`   | `CreateMeeting`                                                                                                                                                           | `GetMeetings`, `GetMeeting`                  |
+| `recordings` | `StartRecordingUpload`, `CompleteRecordingUpload`, `DeleteRecording`, `ProcessRecording`, `RecoverRecordingProcessing`, `RetryRecordingProcessing`, `CleanUpStaleUploads` | `GetRecording`                               |
 
 `storage` is not a CQRS module: `StorageModule` exports `StorageService`, the S3 bucket (MinIO locally, `@aws-sdk/client-s3`), which handlers of other modules inject.
 
@@ -122,6 +133,6 @@ node scripts/upload-recording.ts <file> [--api http://localhost:3001] [--mime vi
 Vitest, two suites:
 
 - **Unit** (`npm test`) — `src/**/*.spec.ts` beside the code: command and query handlers, `PasswordHasher` and the storage service with `vi.fn()` stubs instead of Prisma, the buses, the queue and the S3 calls. No database or Redis needed.
-- **E2E** (`npm run test:e2e`) — `test/auth.e2e-spec.ts`, `test/meetings.e2e-spec.ts`, `test/recordings.e2e-spec.ts`, `test/recording-processing.e2e-spec.ts`: the full `AppModule` over HTTP with `supertest`, against the Postgres from `DATABASE_URL`, the bucket from `STORAGE_*` and the Redis from `REDIS_URL` in `.env`. Start them first from the repo root: `npm run db:up && npm run db:migrate`. Each test registers users with unique logins, so runs leave rows in the database but never collide.
+- **E2E** (`npm run test:e2e`) — `test/auth.e2e-spec.ts`, `test/users.e2e-spec.ts`, `test/meetings.e2e-spec.ts`, `test/recordings.e2e-spec.ts`, `test/recording-processing.e2e-spec.ts`: the full `AppModule` over HTTP with `supertest`, against the Postgres from `DATABASE_URL`, the bucket from `STORAGE_*` and the Redis from `REDIS_URL` in `.env`. Start them first from the repo root: `npm run db:up && npm run db:migrate`. Each test registers users with unique logins, so runs leave rows in the database but never collide.
 
 Conventions and what to cover: `AGENTS.md`, section Tests.
