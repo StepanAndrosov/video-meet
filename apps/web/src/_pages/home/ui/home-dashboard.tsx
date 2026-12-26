@@ -11,12 +11,9 @@ import { ProfileLink, ProfileLinkSkeleton } from './profile-link';
 export function HomeDashboard() {
   // Data is requested only once a stored, unexpired token is found.
   const current = useSession();
-  const { state: meetings, retry } = useMeetings(
-    current.status === 'authenticated',
-  );
-  const { state: profile } = useProfile(
-    current.status === 'authenticated' ? current.user.sub : null,
-  );
+  const userId = current.status === 'authenticated' ? current.user.sub : null;
+  const { state: meetings, retry } = useMeetings(userId);
+  const { state: profile } = useProfile(userId);
   const { session, mustSignIn, signOut } = useRequireSession(
     meetings.status === 'unauthorized' || profile.status === 'unauthorized',
   );
@@ -53,7 +50,11 @@ export function HomeDashboard() {
               <Alert.Content>
                 <Alert.Title>Could not load your meetings.</Alert.Title>
               </Alert.Content>
-              <Button variant="danger-soft" onPress={retry}>
+              <Button
+                className="min-h-11"
+                variant="danger-soft"
+                onPress={retry}
+              >
                 Retry
               </Button>
             </Alert>
@@ -61,12 +62,17 @@ export function HomeDashboard() {
             <MeetingListSkeleton />
           )}
         </section>
-        <Button fullWidth size="lg">
+        <Button fullWidth className="min-h-11" size="lg">
           Create meeting
         </Button>
       </Card.Content>
       <Card.Footer className="justify-end">
-        <Button size="lg" variant="tertiary" onPress={signOut}>
+        <Button
+          className="min-h-11"
+          size="lg"
+          variant="tertiary"
+          onPress={signOut}
+        >
           Sign out
         </Button>
       </Card.Footer>
@@ -93,7 +99,7 @@ function DashboardSkeleton() {
       <Card.Content className="flex flex-col gap-4">
         <Skeleton className="h-6 w-32 rounded-lg" />
         <MeetingListSkeleton />
-        <Skeleton className="h-10 w-full rounded-full" />
+        <Skeleton className="h-11 w-full rounded-full" />
       </Card.Content>
     </Card>
   );
