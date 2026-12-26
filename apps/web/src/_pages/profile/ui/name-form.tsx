@@ -13,11 +13,20 @@ import {
   TextField,
 } from '@heroui/react';
 import { type SyntheticEvent, useState } from 'react';
-import { ApiError, updateProfile } from '@/shared/api';
+import { ApiError, getAccessToken, updateProfile } from '@/shared/api';
 import { validateName } from '../model/name-rules';
+
+/** A name that could not be saved, and why. */
+export interface FailedSave {
+  name: string;
+  message: string;
+}
 
 interface NameFormProps {
   initialName: string | null;
+  /** Shown again when the save failed after the user had left the page. */
+  failedSave: FailedSave | null;
+  onFailedSaveChange: (failedSave: FailedSave | null) => void;
   onUnauthorized: () => void;
 }
 
@@ -27,9 +36,18 @@ type SaveState =
   | { status: 'saved' }
   | { status: 'error'; message: string };
 
-export function NameForm({ initialName, onUnauthorized }: NameFormProps) {
-  const [name, setName] = useState(initialName ?? '');
-  const [save, setSave] = useState<SaveState>({ status: 'idle' });
+export function NameForm({
+  initialName,
+  failedSave,
+  onFailedSaveChange,
+  onUnauthorized,
+}: NameFormProps) {
+  const [name, setName] = useState(failedSave?.name ?? initialName ?? '');
+  const [save, setSave] = useState<SaveState>(
+    failedSave
+      ? { status: 'error', message: failedSave.message }
+      : { status: 'idle' },
+  );
   const isSaving = save.status === 'saving';
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
@@ -38,16 +56,25 @@ export function NameForm({ initialName, onUnauthorized }: NameFormProps) {
     if (isSaving) return;
 
     setSave({ status: 'saving' });
+    onFailedSaveChange(null);
+    const token = getAccessToken();
     try {
       const profile = await updateProfile({ name });
       setName(profile.name ?? '');
       setSave({ status: 'saved' });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      // A late 401 for an old token must not end a session started since then
+      if (
+        error instanceof ApiError &&
+        error.status === 401 &&
+        getAccessToken() === token
+      ) {
         onUnauthorized();
         return;
       }
-      setSave({ status: 'error', message: getErrorMessage(error) });
+      const message = getErrorMessage(error);
+      setSave({ status: 'error', message });
+      onFailedSaveChange({ name, message });
     }
   }
 
@@ -75,16 +102,22 @@ export function NameForm({ initialName, onUnauthorized }: NameFormProps) {
             onChange={(value) => {
               setName(value);
               setSave({ status: 'idle' });
+              onFailedSaveChange(null);
             }}
           >
             <Label>Name</Label>
-            <Input />
+            <Input className="min-h-11" />
             <Description>Leave empty to show your login</Description>
             <FieldError />
           </TextField>
 
           <div className="flex items-center gap-3">
-            <Button isPending={isSaving} size="lg" type="submit">
+            <Button
+              className="min-h-11"
+              isPending={isSaving}
+              size="lg"
+              type="submit"
+            >
               {isSaving ? <Spinner color="current" size="sm" /> : null}
               {isSaving ? 'Saving…' : 'Save'}
             </Button>

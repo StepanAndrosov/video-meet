@@ -8,6 +8,9 @@ export interface Profile {
   name: string | null;
 }
 
+// Reading the profile waits for a save, so a hanging one must end
+const SAVE_TIMEOUT_MS = 15_000;
+
 // Settles with the last save, whether it succeeded or not
 let lastSave: Promise<unknown> = Promise.resolve();
 
@@ -25,6 +28,7 @@ export function updateProfile(changes: { name: string }): Promise<Profile> {
   const save = authRequest<Profile>('/users/me', {
     method: 'PATCH',
     body: JSON.stringify(changes),
+    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
   });
   lastSave = save.catch(() => undefined);
   return save;

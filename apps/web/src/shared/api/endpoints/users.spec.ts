@@ -30,6 +30,30 @@ it('reads the profile only after a save in progress, so it is not stale', async 
   expect(sentMethods()).toEqual(['PATCH', 'GET']);
 });
 
+it('gives up a hanging save, so it does not block reading the profile', async () => {
+  const timeout = new AbortController();
+  const timeoutSpy = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockReturnValue(timeout.signal);
+  fetchMock.mockImplementationOnce(
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Timed out', 'TimeoutError')),
+        );
+      }),
+  );
+  fetchMock.mockResolvedValueOnce(Response.json({ name: 'Anna' }));
+
+  const saving = updateProfile({ name: 'Maria' });
+  const reading = getProfile();
+  timeout.abort();
+
+  await expect(saving).rejects.toThrow('Timed out');
+  await expect(reading).resolves.toEqual({ name: 'Anna' });
+  timeoutSpy.mockRestore();
+});
+
 it('reads the profile after a failed save', async () => {
   fetchMock.mockRejectedValueOnce(new TypeError('network error'));
   fetchMock.mockResolvedValueOnce(Response.json({ name: 'Anna' }));

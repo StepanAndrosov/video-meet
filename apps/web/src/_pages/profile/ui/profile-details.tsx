@@ -48,7 +48,7 @@ function ProfileCard({ profile }: { profile: Profile }) {
       </Card.Content>
       <Card.Footer>
         <NextLink
-          className={buttonVariants({ fullWidth: true, size: 'lg' })}
+          className={`${buttonVariants({ fullWidth: true, size: 'lg' })} min-h-11`}
           href="/profile/edit"
         >
           Edit profile
