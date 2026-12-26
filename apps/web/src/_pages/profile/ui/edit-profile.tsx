@@ -2,22 +2,13 @@
 
 import { Card, Skeleton } from '@heroui/react';
 import { useState } from 'react';
-import { useRequireSession, useSession } from '@/shared/lib/session';
-import { useProfile } from '../model/use-profile';
+import { useRequiredProfile } from '../model/use-profile';
 import { BackLink } from './back-link';
 import { type FailedSave, NameForm } from './name-form';
 import { ProfileError } from './profile-error';
 
 export function EditProfile() {
-  // The profile is requested only once a stored, unexpired token is found.
-  const current = useSession();
-  const { state, retry } = useProfile(
-    current.status === 'authenticated' ? current.user.sub : null,
-  );
-  const { session, mustSignIn, signOut } = useRequireSession(
-    state.status === 'unauthorized',
-  );
-  const isReady = session.status === 'authenticated' && !mustSignIn;
+  const { state, retry, signOut } = useRequiredProfile();
   // Kept here because the form unmounts when the user leaves the page. The next
   // user of this tab must not see it, so it remembers whose save it was.
   const [failed, setFailed] = useState<{
@@ -29,7 +20,7 @@ export function EditProfile() {
     <div className="flex w-full max-w-lg flex-col items-start gap-3">
       <BackLink href="/profile">Profile</BackLink>
       <h1 className="text-2xl font-semibold">Edit profile</h1>
-      {isReady && state.status === 'success' ? (
+      {state.status === 'success' ? (
         <NameForm
           failedSave={failed?.userId === state.profile.id ? failed.save : null}
           initialName={state.profile.name}
@@ -38,7 +29,7 @@ export function EditProfile() {
           }
           onUnauthorized={signOut}
         />
-      ) : isReady && state.status === 'error' ? (
+      ) : state.status === 'error' ? (
         <ProfileError onRetry={retry} />
       ) : (
         <NameFormSkeleton />

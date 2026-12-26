@@ -54,6 +54,21 @@ it('gives up a hanging save, so it does not block reading the profile', async ()
   timeoutSpy.mockRestore();
 });
 
+it('gives up reading a profile that never comes', async () => {
+  const timeout = new AbortController();
+  const timeoutSpy = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockReturnValue(timeout.signal);
+  fetchMock.mockResolvedValueOnce(Response.json({ name: 'Anna' }));
+
+  await getProfile(new AbortController().signal);
+  const signal = fetchMock.mock.calls[0]?.[1]?.signal;
+  expect(signal?.aborted).toBe(false);
+  timeout.abort();
+  expect(signal?.aborted).toBe(true);
+  timeoutSpy.mockRestore();
+});
+
 it('reads the profile after a failed save', async () => {
   fetchMock.mockRejectedValueOnce(new TypeError('network error'));
   fetchMock.mockResolvedValueOnce(Response.json({ name: 'Anna' }));

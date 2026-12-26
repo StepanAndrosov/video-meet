@@ -1,16 +1,24 @@
 'use client';
 
 import { Alert, Button, Card, Skeleton } from '@heroui/react';
+import { useProfile } from '@/entities/user';
 import { useRequireSession, useSession } from '@/shared/lib/session';
+import { getShownUser } from '../model/shown-user';
 import { useMeetings } from '../model/use-meetings';
 import { MeetingList } from './meeting-list';
+import { ProfileLink, ProfileLinkSkeleton } from './profile-link';
 
 export function HomeDashboard() {
-  // Meetings are requested only once a stored, unexpired token is found.
-  const isSignedIn = useSession().status === 'authenticated';
-  const { state: meetings, retry } = useMeetings(isSignedIn);
+  // Data is requested only once a stored, unexpired token is found.
+  const current = useSession();
+  const { state: meetings, retry } = useMeetings(
+    current.status === 'authenticated',
+  );
+  const { state: profile } = useProfile(
+    current.status === 'authenticated' ? current.user.sub : null,
+  );
   const { session, mustSignIn, signOut } = useRequireSession(
-    meetings.status === 'unauthorized',
+    meetings.status === 'unauthorized' || profile.status === 'unauthorized',
   );
 
   if (session.status !== 'authenticated' || mustSignIn) {
@@ -20,10 +28,8 @@ export function HomeDashboard() {
   return (
     <Card className="w-full max-w-lg">
       <Card.Header>
-        <Card.Title className="text-xl wrap-break-word">
-          Welcome, {session.user.login}
-        </Card.Title>
-        <Card.Description>
+        <ProfileLink user={getShownUser(profile, session.user.login)} />
+        <Card.Description className="mt-3">
           Schedule a meeting or join one you are invited to.
         </Card.Description>
       </Card.Header>
@@ -81,7 +87,7 @@ function DashboardSkeleton() {
   return (
     <Card aria-busy="true" aria-label="Loading" className="w-full max-w-lg">
       <Card.Header className="gap-2">
-        <Skeleton className="h-7 w-2/3 rounded-lg" />
+        <ProfileLinkSkeleton />
         <Skeleton className="h-4 w-full rounded-lg" />
       </Card.Header>
       <Card.Content className="flex flex-col gap-4">

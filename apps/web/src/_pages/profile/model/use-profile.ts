@@ -1,46 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { ApiError, getProfile, type Profile } from '@/shared/api';
+import { useProfile, type ProfileState } from '@/entities/user';
+import { useRequireSession, useSession } from '@/shared/lib/session';
 
-export type ProfileState =
-  | { status: 'loading' }
-  | { status: 'success'; profile: Profile }
-  | { status: 'error' }
-  | { status: 'unauthorized' };
+/**
+ * Profile for the pages of signed-in users only: anyone else is sent to
+ * `/login`, and the state stays `loading` meanwhile.
+ */
+export function useRequiredProfile() {
+  // The profile is requested only once a stored, unexpired token is found.
+  const current = useSession();
+  const { state: profile, retry } = useProfile(
+    current.status === 'authenticated' ? current.user.sub : null,
+  );
+  const { session, mustSignIn, signOut } = useRequireSession(
+    profile.status === 'unauthorized',
+  );
+  const state: ProfileState =
+    session.status === 'authenticated' && !mustSignIn
+      ? profile
+      : { status: 'loading' };
 
-/** Profile of the signed-in user; nothing is requested while `userId` is `null`. */
-export function useProfile(userId: string | null) {
-  const [state, setState] = useState<ProfileState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
-  // Next keeps the state of a page the user left (cacheComponents). Coming back
-  // must not show the name from before an edit, or another user's profile.
-  useLayoutEffect(() => () => setState({ status: 'loading' }), [userId]);
-
-  useEffect(() => {
-    if (userId === null) return;
-    const controller = new AbortController();
-    getProfile(controller.signal)
-      .then((profile) => {
-        if (controller.signal.aborted) return;
-        setState({ status: 'success', profile });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setState(
-          error instanceof ApiError && error.status === 401
-            ? { status: 'unauthorized' }
-            : { status: 'error' },
-        );
-      });
-    return () => controller.abort();
-  }, [userId, attempt]);
-
-  const retry = useCallback(() => {
-    setState({ status: 'loading' });
-    setAttempt((n) => n + 1);
-  }, []);
-
-  return { state, retry };
+  return { state, retry, signOut };
 }

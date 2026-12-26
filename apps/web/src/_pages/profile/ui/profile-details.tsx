@@ -4,28 +4,19 @@ import { Card, Skeleton, buttonVariants } from '@heroui/react';
 import NextLink from 'next/link';
 import { UserAvatar, getDisplayName } from '@/entities/user';
 import type { Profile } from '@/shared/api';
-import { useRequireSession, useSession } from '@/shared/lib/session';
-import { useProfile } from '../model/use-profile';
+import { useRequiredProfile } from '../model/use-profile';
 import { BackLink } from './back-link';
 import { ProfileError } from './profile-error';
 
 export function ProfileDetails() {
-  // The profile is requested only once a stored, unexpired token is found.
-  const current = useSession();
-  const { state, retry } = useProfile(
-    current.status === 'authenticated' ? current.user.sub : null,
-  );
-  const { session, mustSignIn } = useRequireSession(
-    state.status === 'unauthorized',
-  );
-  const isReady = session.status === 'authenticated' && !mustSignIn;
+  const { state, retry } = useRequiredProfile();
 
   return (
     <div className="flex w-full max-w-lg flex-col items-start gap-3">
       <BackLink href="/">Home</BackLink>
-      {isReady && state.status === 'success' ? (
+      {state.status === 'success' ? (
         <ProfileCard profile={state.profile} />
-      ) : isReady && state.status === 'error' ? (
+      ) : state.status === 'error' ? (
         <ProfileError onRetry={retry} />
       ) : (
         <ProfileSkeleton />
