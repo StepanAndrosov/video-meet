@@ -28,6 +28,8 @@ try {
   const { status, error } = spawnSync('claude', args, {
     cwd: ROOT,
     stdio: 'inherit',
+    // Hooks inherit it: hooks/stop.js ignores sessions started without it.
+    env: { ...process.env, RALPH_LOOP: '1' },
   });
   if (error) throw error;
   process.exitCode = status ?? 1;
